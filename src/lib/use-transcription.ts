@@ -1,0 +1,100 @@
+import { useEffect, useRef, useState } from "react";
+import { decodeAudio, validateFile } from "./audio";
+import type { Backend, Job, Language, Status, WorkerReply } from "./protocol";
+
+export function useTranscription() {
+  const [file, setFile] = useState<File>();
+  const [language, setLanguage] = useState<Language>("auto");
+  const [status, setStatus] = useState<Status>();
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [result, setResult] = useState<{ text: string; backend: Backend }>();
+  const worker = useRef<Worker | null>(null);
+  const current = useRef<{ id: number; controller: AbortController; worker?: Worker } | null>(null);
+  const sequence = useRef(0);
+
+  useEffect(() => () => {
+    current.current?.controller.abort();
+    current.current = null;
+    worker.current?.terminate();
+    worker.current = null;
+  }, []);
+
+  function cancel() {
+    const job = current.current;
+    job?.controller.abort();
+    current.current = null;
+    // An idle worker may have a reusable model and does not need terminating.
+    if (job?.worker) {
+      job.worker.terminate();
+      worker.current = null;
+    }
+    setStatus(undefined);
+    setNotice("已取消转写。");
+  }
+
+  function choose(files: FileList | null) {
+    if (!files?.length || current.current) return;
+    setNotice("");
+    if (files.length !== 1) {
+      setError("每次请选择一个文件。");
+      return;
+    }
+    const candidate = files[0];
+    const issue = validateFile(candidate);
+    if (issue) {
+      setError(issue);
+      return;
+    }
+    setFile(candidate);
+    setResult(undefined);
+    setError("");
+  }
+
+  async function start() {
+    if (!file || current.current) return;
+    const id = ++sequence.current;
+    const controller = new AbortController();
+    current.current = { id, controller };
+    setError("");
+    setNotice("");
+    setResult(undefined);
+
+    function finish(issue?: string) {
+      if (current.current?.id !== id) return false;
+      current.current = null;
+      setStatus(undefined);
+      if (issue) setError(issue);
+      return true;
+    }
+
+    try {
+      const audio = await decodeAudio(file, controller.signal, setStatus);
+      if (current.current?.id !== id) return;
+      const instance = worker.current ?? new Worker(new URL("../transcribe.worker.ts", import.meta.url), { type: "module" });
+      worker.current = instance;
+      current.current.worker = instance;
+      instance.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+        if (data.id !== id || current.current?.id !== id) return;
+        if ("status" in data) setStatus(data.status);
+        else if ("error" in data) finish(data.error);
+        else if (finish()) setResult({ text: data.text, backend: data.backend });
+      };
+      instance.onerror = () => {
+        if (!finish("转写组件无法运行。请刷新页面或使用最新版 Chrome 后重试。")) return;
+        instance.terminate();
+        worker.current = null;
+      };
+      setStatus({ stage: "starting" });
+      instance.postMessage({ id, audio, language } satisfies Job, [audio.buffer]);
+    } catch (cause) {
+      finish(cause instanceof Error ? cause.message : "无法处理该文件，请重试。");
+    }
+  }
+
+  function edit(text: string) {
+    setResult((previous) => previous && { ...previous, text });
+  }
+
+  return { file, language, setLanguage, status, error, notice, result, choose, start, cancel, edit };
+}

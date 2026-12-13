@@ -1,0 +1,140 @@
+import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
+import ortModule from "../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs?url";
+import ortWasm from "../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm?url";
+import { SAMPLE_RATE, type Backend, type Job, type WorkerReply } from "./lib/protocol";
+
+const MODEL = "onnx-community/whisper-tiny";
+const WINDOW = 25 * SAMPLE_RATE;
+const OVERLAP = 3 * SAMPLE_RATE;
+const STEP = WINDOW - OVERLAP;
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+// Avoid nested Wasm workers and the need for cross-origin isolation.
+if (env.backends.onnx.wasm) {
+  env.backends.onnx.wasm.numThreads = 1;
+  env.backends.onnx.wasm.wasmPaths = {
+    mjs: new URL(ortModule, self.location.href).href,
+    wasm: new URL(ortWasm, self.location.href).href,
+  };
+}
+
+let active: { backend: Backend; recognizer: AutomaticSpeechRecognitionPipeline } | undefined;
+let preferWasm = false;
+
+function normalizedCharacters(text: string) {
+  return Array.from(text.matchAll(/[\p{L}\p{N}]/gu), (match) => ({
+    value: match[0].toLowerCase(),
+    end: match.index + match[0].length,
+  }));
+}
+
+function appendSegment(previous: string, next: string) {
+  if (!previous || !next) return previous || next;
+  const left = normalizedCharacters(previous.slice(-160));
+  const right = normalizedCharacters(next.slice(0, 160));
+  for (let count = Math.min(left.length, right.length, 64); count >= 4; count--) {
+    if (right.slice(0, count).map(({ value }) => value).join("") !==
+        left.slice(-count).map(({ value }) => value).join("")) continue;
+    next = next.slice(right[count - 1].end).replace(/^[\s\p{P}]+/u, "");
+    break;
+  }
+  if (!next) return previous;
+  const joinsChinese = /\p{Script=Han}[，。！？、；：]?$/u.test(previous) && /^\p{Script=Han}/u.test(next);
+  return previous + (joinsChinese ? "" : " ") + next;
+}
+
+function hasAudio(audio: Float32Array) {
+  // Check short windows so quiet stretches do not obscure brief speech.
+  let energy = 0;
+  for (let i = 0; i < audio.length; i++) {
+    energy += audio[i] * audio[i];
+    if ((i + 1) % 1600 === 0 || i === audio.length - 1) {
+      const length = i % 1600 + 1;
+      if (energy / length > 0.000001) return true;
+      energy = 0;
+    }
+  }
+  return false;
+}
+
+self.onmessage = async ({ data: { id, audio, language } }: MessageEvent<Job>) => {
+  const send = (message: WorkerReply) => self.postMessage(message);
+  if (!hasAudio(audio)) {
+    send({ id, error: "未识别到语音。请确认文件有清晰可听的人声。" });
+    return;
+  }
+
+  let backend: Backend = "wasm";
+  try {
+    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+    if (!preferWasm && gpu && await gpu.requestAdapter()) backend = "webgpu";
+  } catch {
+    // Adapter discovery can fail on devices that expose WebGPU without a usable adapter.
+  }
+
+  async function run(device: Backend) {
+    if (active?.backend !== device) {
+      if (active) await active.recognizer.dispose().catch(() => {});
+      active = undefined;
+      send({ id, status: { stage: "loading", backend: device } });
+      try {
+        const recognizer = await pipeline("automatic-speech-recognition", MODEL, {
+          device,
+          dtype: device === "webgpu" ? "fp32" : "q8",
+          progress_callback: (event) => {
+            if (event.status === "progress") {
+              send({ id, status: {
+                stage: "loading", backend: device, file: event.file,
+                percent: Number.isFinite(event.progress) ? event.progress : undefined,
+              } });
+            }
+          },
+        });
+        active = { backend: device, recognizer };
+      } catch (error) {
+        console.error("Whisper model initialization failed", error);
+        throw new Error("模型下载或加载失败。请检查网络、浏览器存储空间和设备内存，再重试。");
+      }
+    }
+
+    const total = Math.max(1, Math.ceil((audio.length - OVERLAP) / STEP));
+    let text = "";
+    send({ id, status: { stage: "transcribing", backend: device, done: 0, total } });
+    for (let index = 0; index < total; index++) {
+      const start = index * STEP;
+      const segment = audio.subarray(start, start + WINDOW);
+      if (hasAudio(segment)) {
+        try {
+          const output = await active.recognizer(segment, {
+            language: language === "auto" ? undefined : language,
+            task: "transcribe",
+          });
+          const result = Array.isArray(output) ? output[0] : output;
+          text = appendSegment(text, result.text.trim());
+        } catch (error) {
+          console.error("Whisper inference failed", error);
+          throw new Error("转写失败。请重试，或尝试更短的音频。");
+        }
+      }
+      send({ id, status: { stage: "transcribing", backend: device, done: index + 1, total } });
+    }
+    return text;
+  }
+
+  try {
+    let text: string;
+    try {
+      text = await run(backend);
+    } catch (error) {
+      if (backend !== "webgpu") throw error;
+      backend = "wasm";
+      preferWasm = true;
+      send({ id, status: { stage: "fallback" } });
+      text = await run(backend);
+    }
+    if (text) send({ id, text, backend });
+    else send({ id, error: "未识别到语音。请确认文件有清晰可听的人声。" });
+  } catch (error) {
+    send({ id, error: error instanceof Error ? error.message : "转写失败，请重试。" });
+  }
+};
