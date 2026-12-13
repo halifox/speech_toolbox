@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { decodeAudio, validateFile } from "./audio";
-import type { Backend, Job, Language, Status, WorkerReply } from "./protocol";
+import type { Job, Language, Status, WorkerReply } from "./protocol";
+import { type Transcript, useTranscriptionHistory } from "./transcription-history";
 
 export function useTranscription() {
   const [file, setFile] = useState<File>();
@@ -9,7 +10,8 @@ export function useTranscription() {
   const [fileError, setFileError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [result, setResult] = useState<{ text: string; backend: Backend }>();
+  const [result, setResult] = useState<Transcript>();
+  const { history, historyError, save } = useTranscriptionHistory();
   const worker = useRef<Worker | null>(null);
   const current = useRef<{ id: number; controller: AbortController; worker?: Worker } | null>(null);
   const sequence = useRef(0);
@@ -81,7 +83,17 @@ export function useTranscription() {
         if (data.id !== id || current.current?.id !== id) return;
         if ("status" in data) setStatus(data.status);
         else if ("error" in data) finish(data.error);
-        else if (finish()) setResult({ text: data.text, backend: data.backend });
+        else if (finish()) {
+          const transcript = {
+            id: crypto.randomUUID(),
+            fileName: file.name,
+            text: data.text,
+            backend: data.backend,
+            createdAt: Date.now(),
+          };
+          setResult(transcript);
+          save(transcript);
+        }
       };
       instance.onerror = () => {
         if (!finish("转写组件无法运行。请刷新页面或使用最新版 Chrome 后重试。")) return;
@@ -95,9 +107,21 @@ export function useTranscription() {
     }
   }
 
-  function edit(text: string) {
-    setResult((previous) => previous && { ...previous, text });
+  function openTranscript(transcript: Transcript) {
+    if (current.current) return;
+    setFile(undefined);
+    setFileError("");
+    setError("");
+    setNotice("");
+    setResult(transcript);
   }
 
-  return { file, language, setLanguage, status, fileError, error, notice, result, choose, start, cancel, edit };
+  function edit(text: string) {
+    if (!result) return;
+    const transcript = { ...result, text };
+    setResult(transcript);
+    save(transcript);
+  }
+
+  return { file, language, setLanguage, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript };
 }

@@ -1,66 +1,29 @@
-import { useEffect, useState, type CSSProperties, type PropsWithChildren } from "react";
-import { ActivityIcon, AudioLinesIcon, FileTextIcon, FolderOpenIcon, ShieldCheckIcon } from "lucide-react";
+import { type CSSProperties, type PropsWithChildren } from "react";
+import { AudioLinesIcon, ShieldCheckIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
-  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
-  SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
+  Sidebar, SidebarContent,
+  SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
   SidebarProvider, SidebarTrigger, useSidebar,
 } from "@/components/ui/sidebar";
 
-const sections = [
-  { href: "#source", label: "转写设置", icon: FolderOpenIcon },
-  { href: "#status", label: "处理状态", icon: ActivityIcon },
-  { href: "#result", label: "转写结果", icon: FileTextIcon },
-];
-
 function WorkspaceSidebar() {
   const { isMobile, setOpenMobile, state } = useSidebar();
-  const [active, setActive] = useState(() => window.location.hash || "#source");
-
-  useEffect(() => {
-    function syncLocation() {
-      setActive(window.location.hash || "#source");
-    }
-    window.addEventListener("hashchange", syncLocation);
-    return () => window.removeEventListener("hashchange", syncLocation);
-  }, []);
 
   return (
     <Sidebar variant="inset" collapsible="offcanvas" inert={!isMobile && state === "collapsed"}>
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<a href="#source" />} onClick={() => setOpenMobile(false)}>
-              <AudioLinesIcon aria-hidden />
-              <span>转文字</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>工作区</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <nav aria-label="转写工作区">
-              <SidebarMenu>
-                {sections.map(({ href, label, icon: Icon }) => (
-                  <SidebarMenuItem key={href}>
-                    <SidebarMenuButton
-                      render={<a href={href} />}
-                      isActive={active === href}
-                      aria-current={active === href ? "location" : undefined}
-                      onClick={() => setOpenMobile(false)}
-                    >
-                      <Icon aria-hidden />
-                      <span>{label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </nav>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <nav aria-label="转写工作区">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" isActive render={<a href="#workspace" />} onClick={() => setOpenMobile(false)}>
+                <AudioLinesIcon aria-hidden />
+                <span>转写工作台</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </nav>
       </SidebarContent>
     </Sidebar>
   );
