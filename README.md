@@ -2,6 +2,12 @@
 
 「转文字」是单页音视频转写工具，支持把 MP3 和 MP4 转成可编辑、可复制、可下载的 UTF-8 TXT。选择文件和语言后点击「开始转写」。文件解码、模型推理和文字编辑都在浏览器内进行，无需账号、API Key 或本机服务。首次使用需要联网下载模型。
 
+## 前端结构
+
+界面由 shadcn/ui 的 Base UI 组件构成，使用官方 `b0` preset。侧栏、顶部栏和内容区沿用 [dashboard-01](https://ui.shadcn.com/blocks/dashboard) 的布局。侧栏可跳转到转写设置、处理状态和结果编辑。深浅色跟随系统设置。
+
+`src/index.css` 由 shadcn CLI 生成。重新应用主题时运行 `pnpm dlx shadcn@latest apply --preset b0`。
+
 ## 本地开发
 
 推荐 Node.js 24，使用项目指定的 pnpm 版本。
