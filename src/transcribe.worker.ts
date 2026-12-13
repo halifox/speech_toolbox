@@ -1,4 +1,4 @@
-import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
+import { env, pipeline, Tensor, type AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
 import ortModule from "../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs?url";
 import ortWasm from "../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm?url";
 import { SAMPLE_RATE, type Backend, type Job, type WorkerReply } from "./lib/protocol";
@@ -57,6 +57,31 @@ function hasAudio(audio: Float32Array) {
   return false;
 }
 
+async function detectLanguage(recognizer: AutomaticSpeechRecognitionPipeline, audio: Float32Array) {
+  // Transformers.js 3 defaults to English when language is omitted. Whisper
+  // predicts the source language immediately after its start-of-transcript token.
+  const baseConfig = recognizer.model.generation_config;
+  const config = baseConfig as (NonNullable<typeof baseConfig> & { lang_to_id?: Record<string, number> }) | null;
+  const languages = Object.entries(config?.lang_to_id ?? {});
+  if (config?.decoder_start_token_id == null || !languages.length) {
+    throw new Error("The Whisper model is missing its language tokens.");
+  }
+  const { input_features } = await recognizer.processor(audio) as { input_features: Tensor };
+  const decoder_input_ids = new Tensor("int64", [BigInt(config.decoder_start_token_id)], [1, 1]);
+  let output: Record<string, Tensor> | undefined;
+  try {
+    const tensors: Record<string, Tensor> = await recognizer.model.forward({ input_features, decoder_input_ids });
+    output = tensors;
+    const logits = tensors.logits.data as Float32Array;
+    const [bestToken] = languages.reduce((best, candidate) => logits[candidate[1]] > logits[best[1]] ? candidate : best);
+    return bestToken;
+  } finally {
+    for (const tensor of Object.values(output ?? {})) tensor.dispose();
+    decoder_input_ids.dispose();
+    input_features.dispose();
+  }
+}
+
 self.onmessage = async ({ data: { id, audio, language } }: MessageEvent<Job>) => {
   const send = (message: WorkerReply) => self.postMessage(message);
   if (!hasAudio(audio)) {
@@ -99,14 +124,16 @@ self.onmessage = async ({ data: { id, audio, language } }: MessageEvent<Job>) =>
 
     const total = Math.max(1, Math.ceil((audio.length - OVERLAP) / STEP));
     let text = "";
+    let sourceLanguage: string | undefined = language === "auto" ? undefined : language;
     send({ id, status: { stage: "transcribing", backend: device, done: 0, total } });
     for (let index = 0; index < total; index++) {
       const start = index * STEP;
       const segment = audio.subarray(start, start + WINDOW);
       if (hasAudio(segment)) {
         try {
+          sourceLanguage ??= await detectLanguage(active.recognizer, segment);
           const output = await active.recognizer(segment, {
-            language: language === "auto" ? undefined : language,
+            language: sourceLanguage,
             task: "transcribe",
           });
           const result = Array.isArray(output) ? output[0] : output;
