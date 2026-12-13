@@ -12,7 +12,7 @@ export function useTranscription() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [result, setResult] = useState<Transcript>();
-  const { history, historyError, save } = useTranscriptionHistory();
+  const { history, historyError, save, remove } = useTranscriptionHistory();
   const worker = useRef<Worker | null>(null);
   const current = useRef<{ id: number; controller: AbortController; worker?: Worker } | null>(null);
   const sequence = useRef(0);
@@ -125,6 +125,12 @@ export function useTranscription() {
     setResult(transcript);
   }
 
+  function deleteTranscript(id: string) {
+    if (!remove(id)) return false;
+    setResult((previous) => previous?.id === id ? undefined : previous);
+    return true;
+  }
+
   function edit(text: string) {
     if (!result) return;
     const transcript = { ...result, text };
@@ -132,5 +138,5 @@ export function useTranscription() {
     save(transcript);
   }
 
-  return { file, language, setLanguage, backend, setBackend, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript, reset };
+  return { file, language, setLanguage, backend, setBackend, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript, deleteTranscript, reset };
 }

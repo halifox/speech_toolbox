@@ -68,7 +68,7 @@ export function App() {
             <h2 id="history-title" className="text-xl font-semibold">历史记录</h2>
             <p className="text-sm text-muted-foreground">转写完成后自动保存到当前浏览器。</p>
           </div>
-          <Button type="button" onClick={(event) => {
+          <Button id="new-transcription" type="button" onClick={(event) => {
             opener.current = event.currentTarget;
             job.reset();
             setCopyState(undefined);
@@ -85,7 +85,7 @@ export function App() {
         )}
         <Card>
           <CardContent>
-            <HistoryTable records={job.history} onOpen={(record, trigger) => {
+            <HistoryTable records={job.history} onDelete={job.deleteTranscript} onOpen={(record, trigger) => {
               opener.current = trigger;
               job.openTranscript(record);
               setCopyState(undefined);

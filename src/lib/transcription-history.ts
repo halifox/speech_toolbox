@@ -63,5 +63,18 @@ export function useTranscriptionHistory() {
     }));
   }
 
-  return { history: history.records, historyError: history.error, save };
+  function remove(id: string) {
+    try {
+      window.localStorage.removeItem(keyPrefix + id);
+    } catch {
+      return false;
+    }
+    setHistory((previous) => ({
+      ...previous,
+      records: previous.records.filter((record) => record.id !== id),
+    }));
+    return true;
+  }
+
+  return { history: history.records, historyError: history.error, save, remove };
 }
