@@ -60,7 +60,7 @@ export function FileField({ file, disabled, error, onChoose }: {
       >
         {file ? (
           <ItemGroup>
-            <Item variant="outline" data-drop-target="" data-dragging={dragging && !disabled}>
+            <Item role="listitem" variant={dragging && !disabled ? "muted" : "outline"}>
               <ItemMedia variant="icon"><FileIcon aria-hidden /></ItemMedia>
               <ItemContent className="min-w-0">
                 <ItemTitle className="block truncate" title={file.name}>{file.name}</ItemTitle>
@@ -83,7 +83,7 @@ export function FileField({ file, disabled, error, onChoose }: {
             </Item>
           </ItemGroup>
         ) : (
-          <Empty data-drop-target="" data-dragging={dragging && !disabled} className="gap-4 p-5 md:p-7">
+          <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon"><ArrowUpFromLineIcon aria-hidden /></EmptyMedia>
               <EmptyTitle>拖放音视频文件</EmptyTitle>
@@ -91,7 +91,7 @@ export function FileField({ file, disabled, error, onChoose }: {
             <EmptyContent>
               <Button
                 type="button"
-                variant="outline"
+                variant={dragging && !disabled ? "secondary" : "outline"}
                 aria-describedby={description}
                 aria-invalid={Boolean(error) || undefined}
                 disabled={disabled}

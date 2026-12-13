@@ -1,14 +1,15 @@
 import { useState } from "react";
 import {
-  AudioLinesIcon, CheckIcon, CircleAlertIcon, ClipboardIcon, DownloadIcon,
-  FileTextIcon, PlayIcon, ShieldCheckIcon, XIcon,
+  CheckIcon, CircleAlertIcon, ClipboardIcon, DownloadIcon,
+  FileTextIcon, PlayIcon, XIcon,
 } from "lucide-react";
+import { DashboardShell } from "@/components/dashboard-shell";
 import { FileField } from "@/components/file-field";
 import { backendName, TranscriptionStatus } from "@/components/transcription-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,87 +46,91 @@ export function App() {
   }
 
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:gap-8 sm:px-8 sm:py-12">
-      <header className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-4">
-          <AudioLinesIcon aria-hidden className="size-7 text-primary" />
-          <Badge variant="secondary"><ShieldCheckIcon data-icon="inline-start" aria-hidden /> 设备本地处理</Badge>
-        </div>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">音视频转文字</h1>
-        <p className="text-sm text-muted-foreground sm:text-base">首次使用需下载模型，音视频在设备上处理。</p>
-      </header>
+    <DashboardShell>
+      <div className="grid gap-4 @2xl/main:grid-cols-2">
+        <section id="source" aria-labelledby="source-title" tabIndex={-1} className="min-w-0">
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            setCopyState(undefined);
+            void job.start();
+          }}>
+            <Card>
+              <CardHeader>
+                <CardTitle><h2 id="source-title">转写设置</h2></CardTitle>
+                <CardDescription>每次处理一个文件。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup className="gap-4">
+                  <FileField
+                    file={job.file}
+                    error={job.fileError}
+                    disabled={busy}
+                    onChoose={(files) => {
+                      setCopyState(undefined);
+                      job.choose(files);
+                    }}
+                  />
+                </FieldGroup>
+              </CardContent>
+              <CardFooter className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+                <Field className="w-full sm:w-auto" data-disabled={busy || undefined}>
+                  <FieldTitle id="language-label">转写语言</FieldTitle>
+                  <ToggleGroup
+                    variant="outline"
+                    value={[job.language]}
+                    onValueChange={([value]) => {
+                      const language = languages.find((option) => option.value === value);
+                      if (language) job.setLanguage(language.value);
+                    }}
+                    aria-labelledby="language-label"
+                    disabled={busy}
+                    className="w-full sm:w-auto"
+                  >
+                    {languages.map(({ value, label }) => (
+                      <ToggleGroupItem key={value} value={value} className="flex-1">{label}</ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                </Field>
+                {busy ? (
+                  <Button key="cancel" type="button" variant="outline" onClick={job.cancel}>
+                    <XIcon data-icon="inline-start" aria-hidden /> 取消转写
+                  </Button>
+                ) : (
+                  <Button key="start" type="submit" disabled={!job.file}>
+                    <PlayIcon data-icon="inline-start" aria-hidden />
+                    {job.error ? "重试转写" : job.result ? "重新转写" : "开始转写"}
+                  </Button>
+                )}
+              </CardFooter>
+            </Card>
+          </form>
+        </section>
 
-      <section aria-labelledby="source-title">
-        <form onSubmit={(event) => {
-          event.preventDefault();
-          setCopyState(undefined);
-          void job.start();
-        }}>
-          <Card>
+        <section id="status" aria-labelledby="status-title" tabIndex={-1} className="min-w-0">
+          <Card className="h-full">
             <CardHeader>
-              <CardTitle><h2 id="source-title">转写设置</h2></CardTitle>
-              <CardDescription>每次处理一个文件。</CardDescription>
+              <CardTitle><h2 id="status-title">处理状态</h2></CardTitle>
+              <CardDescription>首次使用需下载模型，音视频在设备上处理。</CardDescription>
             </CardHeader>
             <CardContent>
-              <FieldGroup className="gap-4">
-                <FileField
-                  file={job.file}
-                  error={job.fileError}
-                  disabled={busy}
-                  onChoose={(files) => {
-                    setCopyState(undefined);
-                    job.choose(files);
-                  }}
-                />
-                {job.status && <TranscriptionStatus status={job.status} />}
-                {job.error && <Alert variant="destructive"><CircleAlertIcon aria-hidden /><AlertDescription>{job.error}</AlertDescription></Alert>}
-                {job.notice && <Alert role="status"><AlertDescription>{job.notice}</AlertDescription></Alert>}
-              </FieldGroup>
-            </CardContent>
-            <CardFooter className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-end">
-              <Field className="w-full sm:w-auto" data-disabled={busy || undefined}>
-                <FieldTitle id="language-label">转写语言</FieldTitle>
-                <ToggleGroup
-                  variant="outline"
-                  value={[job.language]}
-                  onValueChange={([value]) => {
-                    const language = languages.find((option) => option.value === value);
-                    if (language) job.setLanguage(language.value);
-                  }}
-                  aria-labelledby="language-label"
-                  disabled={busy}
-                  className="w-full sm:w-auto"
-                >
-                  {languages.map(({ value, label }) => (
-                    <ToggleGroupItem key={value} value={value} className="flex-1">{label}</ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </Field>
-              {busy ? (
-                <Button key="cancel" type="button" variant="outline" onClick={job.cancel}>
-                  <XIcon data-icon="inline-start" aria-hidden /> 取消转写
-                </Button>
-              ) : (
-                <Button key="start" type="submit" disabled={!job.file}>
-                  <PlayIcon data-icon="inline-start" aria-hidden />
-                  {job.error ? "重试转写" : job.result ? "重新转写" : "开始转写"}
-                </Button>
+              {job.status && <TranscriptionStatus status={job.status} />}
+              {job.error && <Alert variant="destructive"><CircleAlertIcon aria-hidden /><AlertDescription>{job.error}</AlertDescription></Alert>}
+              {job.notice && <Alert role="status"><AlertDescription>{job.notice}</AlertDescription></Alert>}
+              {!busy && !job.error && !job.notice && (
+                <Badge variant="secondary" role="status">
+                  {job.result ? `${backendName[job.result.backend]} · 已完成` : "等待开始"}
+                </Badge>
               )}
-            </CardFooter>
+            </CardContent>
           </Card>
-        </form>
-      </section>
+        </section>
+      </div>
 
-      <section aria-labelledby="result-title">
+      <section id="result" aria-labelledby="result-title" tabIndex={-1}>
         <Card>
           <CardHeader>
             <CardTitle><h2 id="result-title">转写结果</h2></CardTitle>
             <CardDescription>编辑文字后，可复制或下载 UTF-8 TXT。</CardDescription>
-            {job.result && (
-              <CardAction>
-                <Badge variant="secondary" role="status">{backendName[job.result.backend]} · 已完成</Badge>
-              </CardAction>
-            )}
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {job.result ? (
@@ -170,6 +175,6 @@ export function App() {
           </CardFooter>
         </Card>
       </section>
-    </main>
+    </DashboardShell>
   );
 }
