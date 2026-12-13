@@ -8,15 +8,19 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { languages } from "@/lib/protocol";
 import { useTranscription } from "@/lib/use-transcription";
 
 type View = "form" | "progress" | "result";
+
+const runtimeModes = [
+  { value: "webgpu", label: backendName.webgpu },
+  { value: "wasm", label: backendName.wasm },
+] as const;
 
 export function App() {
   const job = useTranscription();
@@ -99,19 +103,23 @@ export function App() {
             <>
               <DialogHeader>
                 <DialogTitle>新建转写</DialogTitle>
-                <DialogDescription>选择文件和语言。首次使用需加载模型，音视频在设备上处理。</DialogDescription>
+                <DialogDescription>首次使用需加载模型，音视频在设备上处理。</DialogDescription>
               </DialogHeader>
-              <form id="transcription-form" className="flex flex-col gap-4" onSubmit={(event) => {
+              <form className="flex flex-col gap-4" onSubmit={(event) => {
                 event.preventDefault();
-                if (!job.file || job.fileError) return;
+                const data = new FormData(event.currentTarget);
+                const file = data.get("file");
+                const language = languages.find((option) => option.value === data.get("language"));
+                const backend = runtimeModes.find((option) => option.value === data.get("backend"));
+                if (job.fileError || !(file instanceof File) || !file.size || !language || !backend) return;
                 setStep("progress");
-                void job.start();
+                void job.start(file, language.value, backend.value);
               }}>
                 <FieldGroup className="gap-4">
-                  <FileField file={job.file} error={job.fileError} disabled={false} onChoose={job.choose} />
+                  <FileField file={job.file} error={job.fileError} onChoose={job.choose} />
                   <Field>
                     <FieldLabel htmlFor="transcription-language">转写语言</FieldLabel>
-                    <Select value={job.language} items={languages} onValueChange={(value) => {
+                    <Select name="language" required value={job.language} items={languages} onValueChange={(value) => {
                       if (value) job.setLanguage(value);
                     }}>
                       <SelectTrigger id="transcription-language" className="w-full"><SelectValue /></SelectTrigger>
@@ -125,23 +133,29 @@ export function App() {
                     </Select>
                   </Field>
                   <Field>
-                    <FieldTitle id="backend-label">运行模式</FieldTitle>
-                    <ToggleGroup variant="outline" value={[job.backend]} onValueChange={([value]) => {
-                      if (value === "webgpu" || value === "wasm") job.setBackend(value);
-                    }} aria-labelledby="backend-label">
-                      <ToggleGroupItem value="webgpu">WebGPU</ToggleGroupItem>
-                      <ToggleGroupItem value="wasm">WASM</ToggleGroupItem>
-                    </ToggleGroup>
+                    <FieldLabel htmlFor="transcription-backend">运行模式</FieldLabel>
+                    <Select name="backend" required value={job.backend} items={runtimeModes} onValueChange={(value) => {
+                      if (value) job.setBackend(value);
+                    }}>
+                      <SelectTrigger id="transcription-backend" className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {runtimeModes.map(({ value, label }) => (
+                            <SelectItem key={value} value={value}>{label}</SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   </Field>
                 </FieldGroup>
                 {job.notice && <Alert role="status"><AlertDescription>{job.notice}</AlertDescription></Alert>}
+                <DialogFooter>
+                  <DialogClose render={<Button type="button" variant="outline" />}>关闭</DialogClose>
+                  <Button type="submit" disabled={Boolean(job.fileError)}>
+                    <PlayIcon data-icon="inline-start" aria-hidden /> 开始转写
+                  </Button>
+                </DialogFooter>
               </form>
-              <DialogFooter>
-                <DialogClose render={<Button type="button" variant="outline" />}>关闭</DialogClose>
-                <Button type="submit" form="transcription-form" disabled={!job.file || Boolean(job.fileError)}>
-                  <PlayIcon data-icon="inline-start" aria-hidden /> 开始转写
-                </Button>
-              </DialogFooter>
             </>
           )}
 

@@ -38,26 +38,23 @@ export function useTranscription() {
   }
 
   function choose(files: FileList | null) {
-    if (!files?.length || current.current) return;
+    if (current.current) return;
     setNotice("");
-    if (files.length !== 1) {
-      setFileError("每次请选择一个文件。");
+    if (files?.length !== 1) {
+      setFile(undefined);
+      setFileError(files?.length ? "每次请选择一个文件。" : "请选择音视频文件。");
       return;
     }
     const candidate = files[0];
-    const issue = validateFile(candidate);
-    if (issue) {
-      setFileError(issue);
-      return;
-    }
-    setFileError("");
+    setFileError(validateFile(candidate) ?? "");
     setFile(candidate);
     setResult(undefined);
     setError("");
   }
 
-  async function start() {
-    if (!file || current.current) return;
+  async function start(file: File, language: Language, backend: Backend) {
+    if (current.current) return;
+    setFile(file);
     const id = ++sequence.current;
     const controller = new AbortController();
     current.current = { id, controller };
