@@ -28,16 +28,43 @@ function normalizedCharacters(text: string) {
   }));
 }
 
+function editDistance(left: string[], right: string[]) {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (const [index, character] of left.entries()) {
+    const row = [index + 1];
+    for (const [column, candidate] of right.entries()) {
+      row.push(Math.min(row[column] + 1, previous[column + 1] + 1, previous[column] + Number(character !== candidate)));
+    }
+    previous = row;
+  }
+  return previous[right.length];
+}
+
 function appendSegment(previous: string, next: string) {
   if (!previous || !next) return previous || next;
-  const left = normalizedCharacters(previous.slice(-160));
-  const right = normalizedCharacters(next.slice(0, 160));
-  for (let count = Math.min(left.length, right.length, 64); count >= 4; count--) {
-    if (right.slice(0, count).map(({ value }) => value).join("") !==
-        left.slice(-count).map(({ value }) => value).join("")) continue;
-    next = next.slice(right[count - 1].end).replace(/^[\s\p{P}]+/u, "");
-    break;
+  const left = normalizedCharacters(previous.slice(-100)).slice(-40).map(({ value }) => value);
+  const right = normalizedCharacters(next.slice(0, 100)).slice(0, 40);
+  const prefix = right.map(({ value }) => value);
+  let trimEnd = 0;
+  let bestScore = 0;
+  for (let count = right.length; count >= 4; count--) {
+    const end = right[count - 1].end;
+    // Keep partial English words intact.
+    if (/[a-z]/i.test(next[end - 1]) && /^[a-z]/i.test(next.slice(end))) continue;
+    const head = prefix.slice(0, count);
+    for (let size = Math.max(4, count - 2); size <= Math.min(left.length, count + 2); size++) {
+      const distance = editDistance(left.slice(-size), head);
+      const length = Math.max(size, count);
+      // Brief matches must be exact. Longer ones can differ by a few characters.
+      if (distance > Math.min(3, Math.floor(length / 4))) continue;
+      if (distance && length < 8) continue;
+      const score = length - 3 * distance;
+      if (score <= bestScore) continue;
+      bestScore = score;
+      trimEnd = end;
+    }
   }
+  if (trimEnd) next = next.slice(trimEnd).replace(/^[\s\p{P}]+/u, "");
   if (!next) return previous;
   const joinsChinese = /\p{Script=Han}[，。！？、；：]?$/u.test(previous) && /^\p{Script=Han}/u.test(next);
   return previous + (joinsChinese ? "" : " ") + next;
