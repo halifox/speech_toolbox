@@ -19,7 +19,6 @@ if (env.backends.onnx.wasm) {
 }
 
 let active: { backend: Backend; recognizer: AutomaticSpeechRecognitionPipeline } | undefined;
-let preferWasm = false;
 
 function normalizedCharacters(text: string) {
   return Array.from(text.matchAll(/[\p{L}\p{N}]/gu), (match) => ({
@@ -109,19 +108,20 @@ async function detectLanguage(recognizer: AutomaticSpeechRecognitionPipeline, au
   }
 }
 
-self.onmessage = async ({ data: { id, audio, language } }: MessageEvent<Job>) => {
+self.onmessage = async ({ data: { id, audio, language, backend } }: MessageEvent<Job>) => {
   const send = (message: WorkerReply) => self.postMessage(message);
+  if (backend === "webgpu") {
+    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+    const adapter = await gpu?.requestAdapter().catch(() => null);
+    if (!adapter) {
+      send({ id, error: "当前设备或浏览器无法使用 WebGPU。请返回表单手动选择 WASM，或使用支持 WebGPU 的浏览器。" });
+      return;
+    }
+  }
+
   if (!hasAudio(audio)) {
     send({ id, error: "未识别到语音。请确认文件有清晰可听的人声。" });
     return;
-  }
-
-  let backend: Backend = "wasm";
-  try {
-    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
-    if (!preferWasm && gpu && await gpu.requestAdapter()) backend = "webgpu";
-  } catch {
-    // Adapter discovery can fail on devices that expose WebGPU without a usable adapter.
   }
 
   async function run(device: Backend) {
@@ -145,7 +145,9 @@ self.onmessage = async ({ data: { id, audio, language } }: MessageEvent<Job>) =>
         active = { backend: device, recognizer };
       } catch (error) {
         console.error("Whisper model initialization failed", error);
-        throw new Error("模型下载或加载失败。请检查网络、浏览器存储空间和设备内存，再重试。");
+        throw new Error(device === "webgpu"
+          ? "WebGPU 模型加载失败。请重试，或返回表单手动选择 WASM。"
+          : "WASM 模型加载失败。请检查浏览器存储空间和设备内存，再重试。");
       }
     }
 
@@ -167,7 +169,9 @@ self.onmessage = async ({ data: { id, audio, language } }: MessageEvent<Job>) =>
           text = appendSegment(text, result.text.trim());
         } catch (error) {
           console.error("Whisper inference failed", error);
-          throw new Error("转写失败。请重试，或尝试更短的音频。");
+          throw new Error(device === "webgpu"
+            ? "WebGPU 转写失败。请重试，或返回表单手动选择 WASM。"
+            : "WASM 转写失败。请重试，或尝试更短的音频。");
         }
       }
       send({ id, status: { stage: "transcribing", backend: device, done: index + 1, total } });
@@ -176,16 +180,7 @@ self.onmessage = async ({ data: { id, audio, language } }: MessageEvent<Job>) =>
   }
 
   try {
-    let text: string;
-    try {
-      text = await run(backend);
-    } catch (error) {
-      if (backend !== "webgpu") throw error;
-      backend = "wasm";
-      preferWasm = true;
-      send({ id, status: { stage: "fallback" } });
-      text = await run(backend);
-    }
+    const text = await run(backend);
     if (text) send({ id, text, backend });
     else send({ id, error: "未识别到语音。请确认文件有清晰可听的人声。" });
   } catch (error) {

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { decodeAudio, validateFile } from "./audio";
-import type { Job, Language, Status, WorkerReply } from "./protocol";
+import type { Backend, Job, Language, Status, WorkerReply } from "./protocol";
 import { type Transcript, useTranscriptionHistory } from "./transcription-history";
 
 export function useTranscription() {
   const [file, setFile] = useState<File>();
   const [language, setLanguage] = useState<Language>("auto");
+  const [backend, setBackend] = useState<Backend>("webgpu");
   const [status, setStatus] = useState<Status>();
   const [fileError, setFileError] = useState("");
   const [error, setError] = useState("");
@@ -101,7 +102,7 @@ export function useTranscription() {
         worker.current = null;
       };
       setStatus({ stage: "starting" });
-      instance.postMessage({ id, audio, language } satisfies Job, [audio.buffer]);
+      instance.postMessage({ id, audio, language, backend } satisfies Job, [audio.buffer]);
     } catch (cause) {
       finish(cause instanceof Error ? cause.message : "无法处理该文件，请重试。");
     }
@@ -111,6 +112,7 @@ export function useTranscription() {
     if (current.current) return;
     setFile(undefined);
     setLanguage("auto");
+    setBackend("webgpu");
     setFileError("");
     setError("");
     setNotice("");
@@ -133,5 +135,5 @@ export function useTranscription() {
     save(transcript);
   }
 
-  return { file, language, setLanguage, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript, reset };
+  return { file, language, setLanguage, backend, setBackend, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript, reset };
 }

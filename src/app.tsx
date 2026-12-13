@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { languages } from "@/lib/protocol";
@@ -109,14 +110,27 @@ export function App() {
                 <FieldGroup className="gap-4">
                   <FileField file={job.file} error={job.fileError} disabled={false} onChoose={job.choose} />
                   <Field>
-                    <FieldTitle id="language-label">转写语言</FieldTitle>
-                    <ToggleGroup variant="outline" value={[job.language]} onValueChange={([value]) => {
-                      const language = languages.find((option) => option.value === value);
-                      if (language) job.setLanguage(language.value);
-                    }} aria-labelledby="language-label">
-                      {languages.map(({ value, label }) => (
-                        <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>
-                      ))}
+                    <FieldLabel htmlFor="transcription-language">转写语言</FieldLabel>
+                    <Select value={job.language} items={languages} onValueChange={(value) => {
+                      if (value) job.setLanguage(value);
+                    }}>
+                      <SelectTrigger id="transcription-language" className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {languages.map(({ value, label }) => (
+                            <SelectItem key={value} value={value}>{label}</SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field>
+                    <FieldTitle id="backend-label">运行模式</FieldTitle>
+                    <ToggleGroup variant="outline" value={[job.backend]} onValueChange={([value]) => {
+                      if (value === "webgpu" || value === "wasm") job.setBackend(value);
+                    }} aria-labelledby="backend-label">
+                      <ToggleGroupItem value="webgpu">WebGPU</ToggleGroupItem>
+                      <ToggleGroupItem value="wasm">WASM</ToggleGroupItem>
                     </ToggleGroup>
                   </Field>
                 </FieldGroup>

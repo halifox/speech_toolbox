@@ -39,7 +39,7 @@ pnpm exec wrangler dev
 ## 模型与运行方式
 
 - 默认模型为 Hugging Face 上的 [onnx-community/whisper-tiny](https://huggingface.co/onnx-community/whisper-tiny)，是支持中文和英文的多语言 Whisper Tiny ONNX 模型。使用 Transformers.js 3.8.1，在 Web Worker 中加载及推理。
-- 浏览器有 WebGPU 适配器时优先使用 WebGPU 和 FP32 权重。适配器不可用、模型加载失败或推理失败时，使用 WASM 和 Q8 权重。页面显示实际使用的后端。首次回退可能下载另一套权重。ONNX Runtime 文件随网站静态资源提供。
+- 默认使用 WebGPU 和 FP32 权重，也可在「新建转写」中手动选择 WASM 和 Q8 权重。所选模式不可用或失败时会报告错误，由用户决定是否切换。页面显示实际运行的后端。ONNX Runtime 文件随网站静态资源提供。
 - 模型文件通过浏览器 Cache Storage 缓存。页面保持打开时还可复用 Worker 中已加载的模型。浏览器的隐私模式、存储配额、清理策略会影响缓存。
 - 使用「自动识别」时，从首个含有效声音的音频段预测整份文件的语言。「中文」及「英文」直接指定模型语言。长文件按最多 25 秒的窗口转写，相邻窗口重叠 3 秒，按顺序拼接并去除可匹配的重复片段。
 - 下载的 TXT 沿用原始文件的主文件名，内容为编辑区当前文本。转写完成后自动保存文字、文件名、完成时间和推理后端。历史只保存在当前浏览器，刷新后可以打开、编辑和导出，音视频文件本身不会归档。
@@ -60,7 +60,7 @@ pnpm exec wrangler dev
 | --- | --- |
 | TypeScript、Vite、Wrangler | 锁文件安装、类型检查、生产构建、Vite 开发与预览、本地静态站点和部署 dry run 均通过 |
 | Chrome 158 | WebGPU 完成中文 MP3 自动识别、中文 AAC MP4 和长 MP3 分段转写。检查了编辑内容、剪贴板和 UTF-8 TXT 字节及下载名 |
-| Chrome WASM | 阻断 WebGPU 权重请求后回退至 WASM，并完成中文 MP3。另通过英文模式转写英文 MP3 |
+| Chrome WASM | 手动选择 WASM 后完成中文 MP3 转写。WebGPU 不可用时显示错误，保留当前模式 |
 | 上传和错误恢复 | 验证键盘上传、拖放、取消运行中的 Worker、重新转写、空文件、损坏 MP3、无音轨 MP4、静音和模型下载失败后的重试。101 MiB 及 20 分 01 秒样本被正确拒绝 |
 | 模型缓存 | 重复转写未重新请求模型。刷新页面创建新 Worker 后，即使阻断 Hugging Face 请求，也能从 Cache Storage 加载模型 |
 | 离线 | Chrome 已打开并完成一次模型加载的页面，断网后可转写 AAC MP4。完全断网刷新页面失败 |

@@ -20,9 +20,6 @@ export function TranscriptionStatus({ status }: { status: Status }) {
     case "starting":
       title = "正在启动转写组件";
       break;
-    case "fallback":
-      title = "WebGPU 无法运行，正在切换至 WASM";
-      break;
     case "loading":
       title = `正在下载或加载模型 · ${backendName[status.backend]}`;
       description = status.file;

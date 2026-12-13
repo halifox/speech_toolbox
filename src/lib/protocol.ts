@@ -11,11 +11,10 @@ export const languages = [
 export type Language = (typeof languages)[number]["value"];
 export type Backend = "webgpu" | "wasm";
 
-export type Job = { id: number; audio: Float32Array; language: Language };
+export type Job = { id: number; audio: Float32Array; language: Language; backend: Backend };
 export type Status =
   | { stage: "reading" | "decoding" | "starting" }
   | { stage: "loading"; backend: Backend; file?: string; percent?: number }
-  | { stage: "fallback" }
   | { stage: "transcribing"; backend: Backend; done: number; total: number };
 
 export type WorkerReply = { id: number } & (
