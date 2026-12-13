@@ -6,6 +6,7 @@ export function useTranscription() {
   const [file, setFile] = useState<File>();
   const [language, setLanguage] = useState<Language>("auto");
   const [status, setStatus] = useState<Status>();
+  const [fileError, setFileError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [result, setResult] = useState<{ text: string; backend: Backend }>();
@@ -37,15 +38,16 @@ export function useTranscription() {
     if (!files?.length || current.current) return;
     setNotice("");
     if (files.length !== 1) {
-      setError("每次请选择一个文件。");
+      setFileError("每次请选择一个文件。");
       return;
     }
     const candidate = files[0];
     const issue = validateFile(candidate);
     if (issue) {
-      setError(issue);
+      setFileError(issue);
       return;
     }
+    setFileError("");
     setFile(candidate);
     setResult(undefined);
     setError("");
@@ -56,6 +58,7 @@ export function useTranscription() {
     const id = ++sequence.current;
     const controller = new AbortController();
     current.current = { id, controller };
+    setFileError("");
     setError("");
     setNotice("");
     setResult(undefined);
@@ -96,5 +99,5 @@ export function useTranscription() {
     setResult((previous) => previous && { ...previous, text });
   }
 
-  return { file, language, setLanguage, status, error, notice, result, choose, start, cancel, edit };
+  return { file, language, setLanguage, status, fileError, error, notice, result, choose, start, cancel, edit };
 }
