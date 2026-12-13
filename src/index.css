@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --color-paper: #f5f3ee;
+  --color-ink: #202b24;
+  --color-muted: #55645b;
+  --color-accent: #245741;
+  --color-accent-hover: #194632;
+  --color-focus: #32785a;
+  --color-line: #dfe3dd;
+  --color-drop: #a5b9ab;
+  --color-drop-bg: #f7faf7;
+  --color-soft: #ebf3ec;
+  --color-editor: #f8f8f5;
+  --color-empty: #819286;
+  --color-progress: #d9e4da;
+  --color-error: #a12d27;
+}
+
+body {
+  @apply m-0 min-w-72 bg-paper font-sans text-ink antialiased;
+}
+
+.panel {
+  @apply rounded-2xl border border-line bg-white p-5 shadow-[0_4px_20px_#1f362508] sm:p-6;
+}
+
+.section-icon {
+  @apply grid size-9 shrink-0 place-items-center rounded-lg bg-soft text-accent;
+}
