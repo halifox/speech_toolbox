@@ -1,0 +1,14 @@
+{
+  "name": "transcribe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "pnpm build && pnpm exec wrangler deploy"
+  }
+}
