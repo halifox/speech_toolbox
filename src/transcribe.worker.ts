@@ -1,12 +1,15 @@
 import { env, pipeline, Tensor, type AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
 import ortModule from "../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs?url";
 import ortWasm from "../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm?url";
-import { SAMPLE_RATE, type Backend, type Job, type WorkerReply } from "./lib/protocol";
+import { SAMPLE_RATE, type Backend, type Job, type WhisperModel, type WorkerReply } from "./lib/protocol";
+import { installAdditionalModelLoader, smallModelPath, smallModelRevision } from "./lib/additional-model-assets";
+
 
 const MODEL = "onnx-community/whisper-tiny";
 const WINDOW = 25 * SAMPLE_RATE;
 const OVERLAP = 3 * SAMPLE_RATE;
 const STEP = WINDOW - OVERLAP;
+installAdditionalModelLoader();
 env.allowLocalModels = false;
 env.useBrowserCache = true;
 // Avoid nested Wasm workers and the need for cross-origin isolation.
@@ -18,7 +21,7 @@ if (env.backends.onnx.wasm) {
   };
 }
 
-let active: { backend: Backend; recognizer: AutomaticSpeechRecognitionPipeline } | undefined;
+let active: { backend: Backend; model: WhisperModel; recognizer: AutomaticSpeechRecognitionPipeline } | undefined;
 
 function normalizedCharacters(text: string) {
   return Array.from(text.matchAll(/[\p{L}\p{N}]/gu), (match) => ({
@@ -108,31 +111,57 @@ async function detectLanguage(recognizer: AutomaticSpeechRecognitionPipeline, au
   }
 }
 
-self.onmessage = async ({ data: { id, audio, language, backend } }: MessageEvent<Job>) => {
+self.onmessage = async ({ data: { id, audio, language, backend, model, diarize } }: MessageEvent<Job>) => {
   const send = (message: WorkerReply) => self.postMessage(message);
   if (backend === "webgpu") {
-    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features: ReadonlySet<string> } | null> } }).gpu;
     const adapter = await gpu?.requestAdapter().catch(() => null);
     if (!adapter) {
       send({ id, error: "当前设备或浏览器无法使用 WebGPU。请返回表单手动选择 WASM，或使用支持 WebGPU 的浏览器。" });
       return;
     }
+    if (model === "small" && !adapter.features.has("shader-f16")) {
+      send({ id, error: "当前 WebGPU 适配器不支持 Whisper Small 所需的 FP16。请手动选择 WASM 或 Whisper Tiny。" });
+      return;
+    }
   }
 
-  if (!hasAudio(audio)) {
+  let segments: { start: number; end: number; speaker?: number }[] = [];
+  if (diarize) {
+    send({ id, status: { stage: "diarizing" } });
+    try {
+      const { detectSpeakerSegments } = await import("./lib/speaker-diarization");
+      segments = await detectSpeakerSegments(audio);
+    } catch (error) {
+      console.error("Speaker diarization failed", error);
+      send({ id, error: "说话人区分失败。请检查模型资源和设备内存，再重试。" });
+      return;
+    }
+  } else {
+    if (hasAudio(audio)) {
+      const total = Math.max(1, Math.ceil((audio.length - OVERLAP) / STEP));
+      segments = Array.from({ length: total }, (_, index) => ({
+        start: index * STEP, end: Math.min(audio.length, index * STEP + WINDOW),
+      }));
+    }
+  }
+  if (!segments.length) {
     send({ id, error: "未识别到语音。请确认文件有清晰可听的人声。" });
     return;
   }
 
   async function run(device: Backend) {
-    if (active?.backend !== device) {
+    if (active?.backend !== device || active.model !== model) {
       if (active) await active.recognizer.dispose().catch(() => {});
       active = undefined;
       send({ id, status: { stage: "loading", backend: device } });
       try {
-        const recognizer = await pipeline("automatic-speech-recognition", MODEL, {
+        env.allowLocalModels = model === "small";
+        env.allowRemoteModels = model === "tiny";
+        const recognizer = await pipeline("automatic-speech-recognition", model === "small" ? smallModelPath : MODEL, {
           device,
-          dtype: device === "webgpu" ? "fp32" : "q8",
+          revision: model === "small" ? smallModelRevision : "main",
+          dtype: device === "webgpu" ? (model === "small" ? "fp16" : "fp32") : "q8",
           progress_callback: (event) => {
             if (event.status === "progress") {
               send({ id, status: {
@@ -142,7 +171,7 @@ self.onmessage = async ({ data: { id, audio, language, backend } }: MessageEvent
             }
           },
         });
-        active = { backend: device, recognizer };
+        active = { backend: device, model, recognizer };
       } catch (error) {
         console.error("Whisper model initialization failed", error);
         throw new Error(device === "webgpu"
@@ -151,13 +180,14 @@ self.onmessage = async ({ data: { id, audio, language, backend } }: MessageEvent
       }
     }
 
-    const total = Math.max(1, Math.ceil((audio.length - OVERLAP) / STEP));
+    const total = segments.length;
+    let lastSpeaker: number | undefined;
+    let lastTextEnd = 0;
     let text = "";
     let sourceLanguage: string | undefined = language === "auto" ? undefined : language;
     send({ id, status: { stage: "transcribing", backend: device, done: 0, total } });
-    for (let index = 0; index < total; index++) {
-      const start = index * STEP;
-      const segment = audio.subarray(start, start + WINDOW);
+    for (const [index, { start, end, speaker }] of segments.entries()) {
+      const segment = audio.subarray(start, end);
       if (hasAudio(segment)) {
         try {
           sourceLanguage ??= await detectLanguage(active.recognizer, segment);
@@ -166,7 +196,16 @@ self.onmessage = async ({ data: { id, audio, language, backend } }: MessageEvent
             task: "transcribe",
           });
           const result = Array.isArray(output) ? output[0] : output;
-          text = appendSegment(text, result.text.trim());
+          const segmentText = result.text.trim();
+          if (segmentText) {
+            if (speaker !== undefined && speaker !== lastSpeaker) {
+              text += `${text ? "\n\n" : ""}说话人 ${speaker + 1}：${segmentText}`;
+            } else {
+              text = start < lastTextEnd ? appendSegment(text, segmentText) : [text, segmentText].filter(Boolean).join(" ");
+            }
+            lastSpeaker = speaker;
+            lastTextEnd = end;
+          }
         } catch (error) {
           console.error("Whisper inference failed", error);
           throw new Error(device === "webgpu"

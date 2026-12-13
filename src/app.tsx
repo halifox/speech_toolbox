@@ -6,13 +6,14 @@ import { HistoryTable } from "@/components/history-table";
 import { backendName, TranscriptionStatus } from "@/components/transcription-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { languages } from "@/lib/protocol";
+import { languages, whisperModels } from "@/lib/protocol";
 import { useTranscription } from "@/lib/use-transcription";
 
 type View = "form" | "progress" | "result";
@@ -90,7 +91,7 @@ export function App() {
               job.openTranscript(record);
               setCopyState(undefined);
               setStep("result");
-            }} />
+              }} />
           </CardContent>
         </Card>
       </section>
@@ -111,9 +112,10 @@ export function App() {
                 const file = data.get("file");
                 const language = languages.find((option) => option.value === data.get("language"));
                 const backend = runtimeModes.find((option) => option.value === data.get("backend"));
-                if (job.fileError || !(file instanceof File) || !file.size || !language || !backend) return;
+                const model = whisperModels.find((option) => option.value === data.get("model"));
+                if (job.fileError || !(file instanceof File) || !file.size || !language || !backend || !model) return;
                 setStep("progress");
-                void job.start(file, language.value, backend.value);
+                void job.start(file, { language: language.value, backend: backend.value, model: model.value, diarize: data.has("diarize") });
               }}>
                 <FieldGroup className="gap-4">
                   <FileField file={job.file} error={job.fileError} onChoose={job.choose} />
@@ -146,6 +148,26 @@ export function App() {
                         </SelectGroup>
                       </SelectContent>
                     </Select>
+                  </Field>
+                  <Field>
+                    <FieldTitle id="transcription-model-label">转写模型</FieldTitle>
+                    <Select name="model" required value={job.model} items={whisperModels} onValueChange={(value) => {
+                      if (value) job.setModel(value);
+                    }}>
+                      <SelectTrigger aria-labelledby="transcription-model-label" className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {whisperModels.map(({ value, label }) => (
+                            <SelectItem key={value} value={value}>{label}</SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FieldDescription>Small 优先考虑准确率，Tiny 更省内存。</FieldDescription>
+                  </Field>
+                  <Field orientation="horizontal">
+                    <Checkbox id="diarize" name="diarize" checked={job.diarize} onCheckedChange={job.setDiarize} />
+                    <FieldLabel htmlFor="diarize">区分说话人</FieldLabel>
                   </Field>
                 </FieldGroup>
                 {job.notice && <Alert role="status"><AlertDescription>{job.notice}</AlertDescription></Alert>}
@@ -194,7 +216,7 @@ export function App() {
             <>
               <DialogHeader>
                 <DialogTitle>转写结果</DialogTitle>
-                <DialogDescription className="wrap-anywhere">{job.result.fileName} · {backendName[job.result.backend]}</DialogDescription>
+                <DialogDescription className="wrap-anywhere">{job.result.fileName} · {whisperModels.find(({ value }) => value === (job.result?.model ?? "tiny"))?.label} · {backendName[job.result.backend]}</DialogDescription>
               </DialogHeader>
               <FieldGroup>
                 <Field>

@@ -2,3 +2,5 @@ node_modules/
 dist/
 .wrangler/
 .DS_Store
+/public/models/whisper-small/
+/public/models/speakers/

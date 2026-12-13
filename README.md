@@ -4,7 +4,7 @@
 
 ## 前端结构
 
-界面由 shadcn/ui 的 Base UI 组件构成，使用官方 `b0` preset。侧栏、顶部栏和内容区沿用 [dashboard-01](https://ui.shadcn.com/blocks/dashboard) 的布局。侧栏只保留「历史记录」入口，主页面列出文件名、完成时间和运行方式。点击右上角「新建转写」后，依次打开转写表单、进度和结果弹窗。点击历史记录的「查看」，也可在结果弹窗编辑和导出。深浅色跟随系统设置。
+界面由 shadcn/ui 的 Base UI 组件构成，使用官方 `b0` preset。侧栏、顶部栏和内容区沿用 [dashboard-01](https://ui.shadcn.com/blocks/dashboard) 的布局。侧栏只保留「历史记录」入口，主页面列出文件名、完成时间和运行方式。点击右上角「新建转写」后，依次打开转写表单、进度和结果弹窗。点击历史记录的「查看」，也可在结果弹窗编辑和导出。操作列的「删除」需在弹窗中确认。深浅色跟随系统设置。
 
 `src/index.css` 由 shadcn CLI 生成。重新应用主题时运行 `pnpm dlx shadcn@latest apply --preset b0`。
 
@@ -37,6 +37,11 @@ pnpm exec wrangler dev
 只检查配置和构建产物时，运行 `pnpm exec wrangler deploy --dry-run`。正式发布前，请用 `pnpm exec wrangler login` 登录具备权限的账号，再运行 `pnpm deploy`。该脚本先构建，再调用 Wrangler 发布。
 
 ## 模型与运行方式
+
+- 「转写模型」默认 Whisper Small，可选 Whisper Tiny。Small 从当前站点加载，WebGPU 使用 FP16 权重并要求适配器支持 `shader-f16`，WASM 使用 Q8。Small 的两套权重合计约 705 MiB，浏览器只请求所选后端的资源。Small 来自 [onnx-community/whisper-small 固定版本](https://huggingface.co/onnx-community/whisper-small/tree/36050c46d777d46dc4b5f43f6d90574fc38f8732)。
+- 勾选「区分说话人」后，Worker 使用 [Sherpa-ONNX WASM](https://github.com/moeru-ai/sherpaw/tree/main/packages/speaker-diarization)、[pyannote 分段模型](https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0)和 [CAM++ 中文/英文声纹模型](https://huggingface.co/moeru-ai/sherpaw-campplus-zh-en-advanced)，在文本中插入「说话人 1」等标签。编号只在本次录音中有效，多人同时说话时可能漏字或归属不准。Whisper 继续使用表单所选的运行方式。
+- `pnpm dev` 和 `pnpm build` 会先准备这些额外资源，也可单独运行 `pnpm models:prepare`。首次准备需要联网和 `curl`，后续复用本地文件。脚本固定下载版本并对大文件分片，每个分片至多 24 MiB。
+
 
 - 默认模型为 Hugging Face 上的 [onnx-community/whisper-tiny](https://huggingface.co/onnx-community/whisper-tiny)，是支持中文和英文的多语言 Whisper Tiny ONNX 模型。使用 Transformers.js 3.8.1，在 Web Worker 中加载及推理。
 - 默认使用 WebGPU 和 FP32 权重，也可在「新建转写」中手动选择 WASM 和 Q8 权重。所选模式不可用或失败时会报告错误，由用户决定是否切换。页面显示实际运行的后端。ONNX Runtime 文件随网站静态资源提供。

@@ -20,6 +20,9 @@ export function TranscriptionStatus({ status }: { status: Status }) {
     case "starting":
       title = "正在启动转写组件";
       break;
+    case "diarizing":
+      title = "正在区分说话人";
+      break;
     case "loading":
       title = `正在下载或加载模型 · ${backendName[status.backend]}`;
       description = status.file;

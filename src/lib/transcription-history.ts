@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Backend } from "./protocol";
+import type { Backend, WhisperModel } from "./protocol";
 
 const keyPrefix = "transcribe:history:v1:";
 
@@ -8,6 +8,7 @@ export type Transcript = {
   fileName: string;
   text: string;
   backend: Backend;
+  model?: WhisperModel;
   createdAt: number;
 };
 
@@ -18,6 +19,7 @@ function isTranscript(value: unknown): value is Transcript {
     typeof record.fileName === "string" &&
     typeof record.text === "string" &&
     (record.backend === "wasm" || record.backend === "webgpu") &&
+    (record.model === undefined || record.model === "tiny" || record.model === "small") &&
     typeof record.createdAt === "number" &&
     Number.isFinite(new Date(record.createdAt).getTime());
 }

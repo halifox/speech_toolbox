@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { decodeAudio, validateFile } from "./audio";
-import type { Backend, Job, Language, Status, WorkerReply } from "./protocol";
+import type { Backend, Job, Language, Status, WhisperModel, WorkerReply } from "./protocol";
 import { type Transcript, useTranscriptionHistory } from "./transcription-history";
 
 export function useTranscription() {
   const [file, setFile] = useState<File>();
   const [language, setLanguage] = useState<Language>("auto");
   const [backend, setBackend] = useState<Backend>("webgpu");
+  const [model, setModel] = useState<WhisperModel>("small");
+  const [diarize, setDiarize] = useState(false);
   const [status, setStatus] = useState<Status>();
   const [fileError, setFileError] = useState("");
   const [error, setError] = useState("");
@@ -52,7 +54,7 @@ export function useTranscription() {
     setError("");
   }
 
-  async function start(file: File, language: Language, backend: Backend) {
+  async function start(file: File, options: Pick<Job, "language" | "backend" | "model" | "diarize">) {
     if (current.current) return;
     setFile(file);
     const id = ++sequence.current;
@@ -87,6 +89,7 @@ export function useTranscription() {
             fileName: file.name,
             text: data.text,
             backend: data.backend,
+            model: options.model,
             createdAt: Date.now(),
           };
           setResult(transcript);
@@ -99,7 +102,7 @@ export function useTranscription() {
         worker.current = null;
       };
       setStatus({ stage: "starting" });
-      instance.postMessage({ id, audio, language, backend } satisfies Job, [audio.buffer]);
+      instance.postMessage({ id, audio, ...options } satisfies Job, [audio.buffer]);
     } catch (cause) {
       finish(cause instanceof Error ? cause.message : "无法处理该文件，请重试。");
     }
@@ -110,6 +113,8 @@ export function useTranscription() {
     setFile(undefined);
     setLanguage("auto");
     setBackend("webgpu");
+    setModel("small");
+    setDiarize(false);
     setFileError("");
     setError("");
     setNotice("");
@@ -138,5 +143,5 @@ export function useTranscription() {
     save(transcript);
   }
 
-  return { file, language, setLanguage, backend, setBackend, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript, deleteTranscript, reset };
+  return { file, language, setLanguage, backend, setBackend, model, setModel, diarize, setDiarize, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript, deleteTranscript, reset };
 }

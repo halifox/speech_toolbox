@@ -1,0 +1,79 @@
+{
+  "whisperSmall": {
+    "repo": "onnx-community/whisper-small",
+    "revision": "36050c46d777d46dc4b5f43f6d90574fc38f8732",
+    "directory": "whisper-small",
+    "files": [
+      {
+        "name": "config.json",
+        "size": 2227
+      },
+      {
+        "name": "generation_config.json",
+        "size": 3893
+      },
+      {
+        "name": "onnx/decoder_model_merged_fp16.onnx",
+        "size": 308583076,
+        "sha256": "22aba6c7f5193701cbe1519051b6ef097eb530ad6887b7093065ec59b830f61d"
+      },
+      {
+        "name": "onnx/decoder_model_merged_quantized.onnx",
+        "size": 156750845,
+        "sha256": "ec07c3cbb64172c39791e26ee870a65ac22b458c36722bfe2776b3dbf741e0c9"
+      },
+      {
+        "name": "onnx/encoder_model_fp16.onnx",
+        "size": 176607756,
+        "sha256": "5549cd8666ff4b694ceb128bfa48b95bdcceec29075cf2c2212f90002cc058de"
+      },
+      {
+        "name": "onnx/encoder_model_quantized.onnx",
+        "size": 92326160,
+        "sha256": "a43a83f3c5361cd591cfa7c36f14b43cf7cb22f47a415cc14a8d557be800fa92"
+      },
+      {
+        "name": "preprocessor_config.json",
+        "size": 339
+      },
+      {
+        "name": "tokenizer.json",
+        "size": 2480466
+      },
+      {
+        "name": "tokenizer_config.json",
+        "size": 282683
+      }
+    ]
+  },
+  "segmentation": {
+    "repo": "csukuangfj/sherpa-onnx-pyannote-segmentation-3-0",
+    "revision": "9403a6902bb58e3d5ae8c7e77c3422de279db2e0",
+    "directory": "speakers/segmentation",
+    "files": [
+      {
+        "name": "model.onnx",
+        "size": 5992913
+      },
+      {
+        "name": "LICENSE",
+        "size": 1061
+      }
+    ]
+  },
+  "embedding": {
+    "repo": "moeru-ai/sherpaw-campplus-zh-en-advanced",
+    "revision": "5fc23543ac94200ae77514cf1c40596c5d70f6e8",
+    "directory": "speakers/embedding",
+    "files": [
+      {
+        "name": "install/bin/wasm/preload.data",
+        "size": 28281164
+      },
+      {
+        "name": "LICENSE",
+        "size": 11357
+      }
+    ]
+  }
+}

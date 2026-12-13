@@ -10,10 +10,16 @@ export const languages = [
 
 export type Language = (typeof languages)[number]["value"];
 export type Backend = "webgpu" | "wasm";
+export const whisperModels = [
+  { value: "tiny", label: "Whisper Tiny" },
+  { value: "small", label: "Whisper Small" },
+] as const;
+export type WhisperModel = (typeof whisperModels)[number]["value"];
 
-export type Job = { id: number; audio: Float32Array; language: Language; backend: Backend };
+export type Job = { id: number; audio: Float32Array; language: Language; backend: Backend; model: WhisperModel; diarize: boolean };
 export type Status =
   | { stage: "reading" | "decoding" | "starting" }
+  | { stage: "diarizing" }
   | { stage: "loading"; backend: Backend; file?: string; percent?: number }
   | { stage: "transcribing"; backend: Backend; done: number; total: number };
 
