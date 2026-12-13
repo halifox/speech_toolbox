@@ -4,7 +4,7 @@
 
 ## 前端结构
 
-界面由 shadcn/ui 的 Base UI 组件构成，使用官方 `b0` preset。侧栏、顶部栏和内容区沿用 [dashboard-01](https://ui.shadcn.com/blocks/dashboard) 的布局。侧栏只保留「转写工作台」入口。上传和语言设置、处理状态、结果编辑与导出集中在同一张卡片，下方显示历史记录。深浅色跟随系统设置。
+界面由 shadcn/ui 的 Base UI 组件构成，使用官方 `b0` preset。侧栏、顶部栏和内容区沿用 [dashboard-01](https://ui.shadcn.com/blocks/dashboard) 的布局。侧栏只保留「历史记录」入口，主页面列出文件名、完成时间和运行方式。点击右上角「新建转写」后，依次打开转写表单、进度和结果弹窗。点击历史记录的「查看」，也可在结果弹窗编辑和导出。深浅色跟随系统设置。
 
 `src/index.css` 由 shadcn CLI 生成。重新应用主题时运行 `pnpm dlx shadcn@latest apply --preset b0`。
 

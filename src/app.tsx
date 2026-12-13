@@ -1,30 +1,37 @@
-import { useRef, useState } from "react";
-import {
-  CheckIcon, CircleAlertIcon, ClipboardIcon, DownloadIcon,
-  FileTextIcon, PlayIcon, XIcon,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CheckIcon, CircleAlertIcon, ClipboardIcon, DownloadIcon, PlayIcon, PlusIcon, XIcon } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { FileField } from "@/components/file-field";
-import { HistoryCard } from "@/components/history-card";
+import { HistoryTable } from "@/components/history-table";
 import { backendName, TranscriptionStatus } from "@/components/transcription-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
-import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { languages } from "@/lib/protocol";
 import { useTranscription } from "@/lib/use-transcription";
 
+type View = "form" | "progress" | "result";
+
 export function App() {
   const job = useTranscription();
+  const opener = useRef<HTMLButtonElement>(null);
+  const progressTitle = useRef<HTMLHeadingElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const [step, setStep] = useState<View | null>(null);
   const [copyState, setCopyState] = useState<"copied" | "failed">();
-  const busy = Boolean(job.status);
+  const view = step === "progress" && job.result ? "result" : step;
+  const running = view === "progress" && !job.error;
   const canExport = Boolean(job.result?.text.trim());
+
+  useEffect(() => {
+    if (view === "progress") progressTitle.current?.focus();
+    if (view === "result") editor.current?.focus();
+  }, [view]);
 
   async function copy() {
     if (!job.result) return;
@@ -50,120 +57,149 @@ export function App() {
 
   return (
     <DashboardShell>
-      <section id="workspace" aria-labelledby="workspace-title" tabIndex={-1}>
+      <section id="workspace" aria-labelledby="history-title" tabIndex={-1} className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="history-title" className="text-xl font-semibold">历史记录</h2>
+            <p className="text-sm text-muted-foreground">转写完成后自动保存到当前浏览器。</p>
+          </div>
+          <Button type="button" onClick={(event) => {
+            opener.current = event.currentTarget;
+            job.reset();
+            setCopyState(undefined);
+            setStep("form");
+          }}>
+            <PlusIcon data-icon="inline-start" aria-hidden /> 新建转写
+          </Button>
+        </div>
+        {job.historyError && (
+          <Alert variant="destructive">
+            <CircleAlertIcon aria-hidden />
+            <AlertDescription>{job.historyError}</AlertDescription>
+          </Alert>
+        )}
         <Card>
-          <CardHeader>
-            <CardTitle><h2 id="workspace-title">转写工作台</h2></CardTitle>
-            <CardDescription>首次使用需下载模型，音视频在设备上处理。</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <form className="flex flex-col gap-4" onSubmit={(event) => {
-              event.preventDefault();
+          <CardContent>
+            <HistoryTable records={job.history} onOpen={(record, trigger) => {
+              opener.current = trigger;
+              job.openTranscript(record);
               setCopyState(undefined);
-              void job.start();
-            }}>
-              <FieldGroup className="gap-4">
-                <FileField
-                  file={job.file}
-                  error={job.fileError}
-                  disabled={busy}
-                  onChoose={(files) => {
-                    setCopyState(undefined);
-                    job.choose(files);
-                  }}
-                />
-                <Field className="w-full sm:w-auto" data-disabled={busy || undefined}>
-                  <FieldTitle id="language-label">转写语言</FieldTitle>
-                  <ToggleGroup
-                    variant="outline"
-                    value={[job.language]}
-                    onValueChange={([value]) => {
+              setStep("result");
+            }} />
+          </CardContent>
+        </Card>
+      </section>
+
+      <Dialog open={view !== null} onOpenChange={(open) => {
+        if (!open && !running) setStep(null);
+      }}>
+        <DialogContent key={view} showCloseButton={false} finalFocus={opener} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+          {view === "form" && (
+            <>
+              <DialogHeader>
+                <DialogTitle>新建转写</DialogTitle>
+                <DialogDescription>选择文件和语言。首次使用需加载模型，音视频在设备上处理。</DialogDescription>
+              </DialogHeader>
+              <form id="transcription-form" className="flex flex-col gap-4" onSubmit={(event) => {
+                event.preventDefault();
+                if (!job.file || job.fileError) return;
+                setStep("progress");
+                void job.start();
+              }}>
+                <FieldGroup className="gap-4">
+                  <FileField file={job.file} error={job.fileError} disabled={false} onChoose={job.choose} />
+                  <Field>
+                    <FieldTitle id="language-label">转写语言</FieldTitle>
+                    <ToggleGroup variant="outline" value={[job.language]} onValueChange={([value]) => {
                       const language = languages.find((option) => option.value === value);
                       if (language) job.setLanguage(language.value);
-                    }}
-                    aria-labelledby="language-label"
-                    disabled={busy}
-                    className="w-full sm:w-auto"
-                  >
-                    {languages.map(({ value, label }) => (
-                      <ToggleGroupItem key={value} value={value} className="flex-1">{label}</ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </Field>
-              </FieldGroup>
-              <div className="flex flex-wrap items-center gap-3">
-                {busy ? (
-                  <Button key="cancel" type="button" variant="outline" onClick={job.cancel}>
+                    }} aria-labelledby="language-label">
+                      {languages.map(({ value, label }) => (
+                        <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </Field>
+                </FieldGroup>
+                {job.notice && <Alert role="status"><AlertDescription>{job.notice}</AlertDescription></Alert>}
+              </form>
+              <DialogFooter>
+                <DialogClose render={<Button type="button" variant="outline" />}>关闭</DialogClose>
+                <Button type="submit" form="transcription-form" disabled={!job.file || Boolean(job.fileError)}>
+                  <PlayIcon data-icon="inline-start" aria-hidden /> 开始转写
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+
+          {view === "progress" && (
+            <>
+              <DialogHeader>
+                <DialogTitle ref={progressTitle} tabIndex={-1}>转写进度</DialogTitle>
+                <DialogDescription className="wrap-anywhere">{job.file?.name}</DialogDescription>
+              </DialogHeader>
+              {job.error ? (
+                <Alert variant="destructive"><CircleAlertIcon aria-hidden /><AlertDescription>{job.error}</AlertDescription></Alert>
+              ) : job.status ? (
+                <TranscriptionStatus status={job.status} />
+              ) : (
+                <Alert role="status"><Spinner aria-hidden /><AlertDescription>正在准备转写</AlertDescription></Alert>
+              )}
+              <DialogFooter>
+                {job.error ? (
+                  <>
+                    <DialogClose render={<Button type="button" variant="outline" />}>关闭</DialogClose>
+                    <Button type="button" onClick={() => setStep("form")}>返回表单</Button>
+                  </>
+                ) : (
+                  <Button type="button" variant="outline" onClick={() => {
+                    job.cancel();
+                    setStep("form");
+                  }}>
                     <XIcon data-icon="inline-start" aria-hidden /> 取消转写
                   </Button>
-                ) : (
-                  <Button key="start" type="submit" disabled={!job.file}>
-                    <PlayIcon data-icon="inline-start" aria-hidden />
-                    {job.error ? "重试转写" : job.file && job.result ? "重新转写" : "开始转写"}
-                  </Button>
                 )}
-                {job.result && <Badge variant="secondary" role="status">{backendName[job.result.backend]} · 已完成</Badge>}
-              </div>
-            </form>
-            {job.status && <TranscriptionStatus status={job.status} />}
-            {job.error && <Alert variant="destructive"><CircleAlertIcon aria-hidden /><AlertDescription>{job.error}</AlertDescription></Alert>}
-            {job.notice && <Alert role="status"><AlertDescription>{job.notice}</AlertDescription></Alert>}
-            <Separator />
-            <h3 className="text-sm font-medium">转写结果</h3>
-            {job.result && <p className="break-all text-sm text-muted-foreground">{job.result.fileName}</p>}
-            {job.result ? (
+              </DialogFooter>
+            </>
+          )}
+
+          {view === "result" && job.result && (
+            <>
+              <DialogHeader>
+                <DialogTitle>转写结果</DialogTitle>
+                <DialogDescription className="wrap-anywhere">{job.result.fileName} · {backendName[job.result.backend]}</DialogDescription>
+              </DialogHeader>
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="transcript" className="sr-only">编辑转写结果</FieldLabel>
-                  <Textarea
-                    id="transcript"
-                    ref={editor}
-                    className="min-h-60 max-h-[60vh] resize-y"
-                    value={job.result.text}
-                    onChange={(event) => {
+                  <Textarea id="transcript" ref={editor} className="min-h-48 max-h-[48dvh] resize-y"
+                    value={job.result.text} onChange={(event) => {
                       setCopyState(undefined);
                       job.edit(event.currentTarget.value);
-                    }}
-                  />
+                    }} />
                 </Field>
               </FieldGroup>
-            ) : (
-              <Empty className="min-h-36">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon"><FileTextIcon aria-hidden /></EmptyMedia>
-                  <EmptyTitle>{busy ? "等待转写完成" : "还没有转写结果"}</EmptyTitle>
-                </EmptyHeader>
-              </Empty>
-            )}
-            {copyState === "failed" && (
-              <Alert variant="destructive">
-                <CircleAlertIcon aria-hidden />
-                <AlertDescription>剪贴板不可用，请在编辑区选中文字后手动复制。</AlertDescription>
-              </Alert>
-            )}
-          </CardContent>
-          <CardFooter className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" disabled={!canExport} onClick={() => void copy()}>
-              {copyState === "copied" ? <CheckIcon data-icon="inline-start" aria-hidden /> : <ClipboardIcon data-icon="inline-start" aria-hidden />}
-              {copyState === "copied" ? "已复制" : "复制文字"}
-            </Button>
-            <Button type="button" variant="secondary" disabled={!canExport} onClick={download}>
-              <DownloadIcon data-icon="inline-start" aria-hidden /> 下载 TXT
-            </Button>
-            <span role="status" className="sr-only">{copyState === "copied" && "已复制文字。"}</span>
-          </CardFooter>
-        </Card>
-      </section>
-      <HistoryCard
-        records={job.history}
-        error={job.historyError}
-        disabled={busy}
-        onOpen={(transcript) => {
-          setCopyState(undefined);
-          job.openTranscript(transcript);
-          requestAnimationFrame(() => editor.current?.focus());
-        }}
-      />
+              {job.historyError && <Alert variant="destructive"><CircleAlertIcon aria-hidden /><AlertDescription>{job.historyError}</AlertDescription></Alert>}
+              {copyState === "failed" && (
+                <Alert variant="destructive">
+                  <CircleAlertIcon aria-hidden />
+                  <AlertDescription>剪贴板不可用，请在编辑区选中文字后手动复制。</AlertDescription>
+                </Alert>
+              )}
+              <DialogFooter className="sm:flex-wrap">
+                <DialogClose render={<Button type="button" variant="ghost" />}>关闭</DialogClose>
+                <Button type="button" variant="outline" disabled={!canExport} onClick={() => void copy()}>
+                  {copyState === "copied" ? <CheckIcon data-icon="inline-start" aria-hidden /> : <ClipboardIcon data-icon="inline-start" aria-hidden />}
+                  {copyState === "copied" ? "已复制" : "复制文字"}
+                </Button>
+                <Button type="button" disabled={!canExport} onClick={download}>
+                  <DownloadIcon data-icon="inline-start" aria-hidden /> 下载 TXT
+                </Button>
+                <span role="status" className="sr-only">{copyState === "copied" && "已复制文字。"}</span>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   );
 }

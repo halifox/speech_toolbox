@@ -107,6 +107,16 @@ export function useTranscription() {
     }
   }
 
+  function reset() {
+    if (current.current) return;
+    setFile(undefined);
+    setLanguage("auto");
+    setFileError("");
+    setError("");
+    setNotice("");
+    setResult(undefined);
+  }
+
   function openTranscript(transcript: Transcript) {
     if (current.current) return;
     setFile(undefined);
@@ -123,5 +133,5 @@ export function useTranscription() {
     save(transcript);
   }
 
-  return { file, language, setLanguage, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript };
+  return { file, language, setLanguage, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript, reset };
 }

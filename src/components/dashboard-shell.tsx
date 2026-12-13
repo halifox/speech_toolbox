@@ -19,7 +19,7 @@ function WorkspaceSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" isActive render={<a href="#workspace" />} onClick={() => setOpenMobile(false)}>
                 <AudioLinesIcon aria-hidden />
-                <span>转写工作台</span>
+                <span>历史记录</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
