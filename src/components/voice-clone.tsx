@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CircleAlertIcon, DownloadIcon, PlayIcon, XIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -184,9 +184,9 @@ export function VoiceClone() {
           </CardHeader>
           <CardContent><audio className="w-full" aria-label="合成语音" controls src={output} /></CardContent>
           <CardFooter className="justify-end">
-            <Button variant="outline" nativeButton={false} render={<a href={output} download="cloned-voice.wav" />}>
+            <a className={buttonVariants({ variant: "outline" })} href={output} download="cloned-voice.wav">
               <DownloadIcon data-icon="inline-start" aria-hidden />下载 WAV
-            </Button>
+            </a>
           </CardFooter>
         </Card>
       )}
