@@ -13,9 +13,9 @@
         "size": 3893
       },
       {
-        "name": "onnx/decoder_model_merged_fp16.onnx",
-        "size": 308583076,
-        "sha256": "22aba6c7f5193701cbe1519051b6ef097eb530ad6887b7093065ec59b830f61d"
+        "name": "onnx/decoder_model_merged.onnx",
+        "size": 615324301,
+        "sha256": "6ed5e35feaba79ad2e89b368ddc7b4ddaa3c00b4c37a664375d3428a76fecc6a"
       },
       {
         "name": "onnx/decoder_model_merged_quantized.onnx",
@@ -23,9 +23,9 @@
         "sha256": "ec07c3cbb64172c39791e26ee870a65ac22b458c36722bfe2776b3dbf741e0c9"
       },
       {
-        "name": "onnx/encoder_model_fp16.onnx",
-        "size": 176607756,
-        "sha256": "5549cd8666ff4b694ceb128bfa48b95bdcceec29075cf2c2212f90002cc058de"
+        "name": "onnx/encoder_model.onnx",
+        "size": 352825870,
+        "sha256": "b37cd6625dc36f9178ec7539a1876b9680ea26a910097e092be39dc766320c7b"
       },
       {
         "name": "onnx/encoder_model_quantized.onnx",

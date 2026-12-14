@@ -38,7 +38,7 @@ pnpm exec wrangler dev
 
 ## 模型与运行方式
 
-- 「转写模型」默认 Whisper Small，可选 Whisper Tiny。Small 从当前站点加载，WebGPU 使用 FP16 权重并要求适配器支持 `shader-f16`，WASM 使用 Q8。Small 的两套权重合计约 705 MiB，浏览器只请求所选后端的资源。Small 来自 [onnx-community/whisper-small 固定版本](https://huggingface.co/onnx-community/whisper-small/tree/36050c46d777d46dc4b5f43f6d90574fc38f8732)。
+- 「转写模型」默认 Whisper Small，可选 Whisper Tiny。Small 从当前站点加载，WebGPU 使用 FP32 权重，WASM 使用 Q8。Small 的两套权重合计约 1.13 GiB，浏览器只请求所选后端的资源。Small 来自 [onnx-community/whisper-small 固定版本](https://huggingface.co/onnx-community/whisper-small/tree/36050c46d777d46dc4b5f43f6d90574fc38f8732)。
 - 勾选「区分说话人」后，Worker 使用 [Sherpa-ONNX WASM](https://github.com/moeru-ai/sherpaw/tree/main/packages/speaker-diarization)、[pyannote 分段模型](https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0)和 [CAM++ 中文/英文声纹模型](https://huggingface.co/moeru-ai/sherpaw-campplus-zh-en-advanced)，在文本中插入「说话人 1」等标签。编号只在本次录音中有效，多人同时说话时可能漏字或归属不准。Whisper 继续使用表单所选的运行方式。
 - `pnpm dev` 和 `pnpm build` 会先准备这些额外资源，也可单独运行 `pnpm models:prepare`。首次准备需要联网和 `curl`，后续复用本地文件。脚本固定下载版本并对大文件分片，每个分片至多 24 MiB。
 
@@ -58,6 +58,8 @@ pnpm exec wrangler dev
 - 断网能力取决于页面和运行资源是否已加载。项目未安装 Service Worker，断网刷新时页面可能无法打开。
 
 ## 本地验收记录
+
+macOS Chrome 使用约 15 秒的双人中文合成录音验证了 Whisper Small 和说话人区分。WebGPU FP32 与 WASM Q8 均识别出两位说话人，并保留两段的主要内容。历史删除经过取消、确认和刷新验证。
 
 在 Apple Silicon macOS 上，以系统中文语音生成约 5.5 秒的 MP3 和 H.264/AAC MP4，并将 MP3 拼接成约 39 秒的长录音。测试使用 Wrangler 提供的生产构建。
 

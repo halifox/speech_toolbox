@@ -114,14 +114,10 @@ async function detectLanguage(recognizer: AutomaticSpeechRecognitionPipeline, au
 self.onmessage = async ({ data: { id, audio, language, backend, model, diarize } }: MessageEvent<Job>) => {
   const send = (message: WorkerReply) => self.postMessage(message);
   if (backend === "webgpu") {
-    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features: ReadonlySet<string> } | null> } }).gpu;
+    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
     const adapter = await gpu?.requestAdapter().catch(() => null);
     if (!adapter) {
       send({ id, error: "当前设备或浏览器无法使用 WebGPU。请返回表单手动选择 WASM，或使用支持 WebGPU 的浏览器。" });
-      return;
-    }
-    if (model === "small" && !adapter.features.has("shader-f16")) {
-      send({ id, error: "当前 WebGPU 适配器不支持 Whisper Small 所需的 FP16。请手动选择 WASM 或 Whisper Tiny。" });
       return;
     }
   }
@@ -161,7 +157,7 @@ self.onmessage = async ({ data: { id, audio, language, backend, model, diarize }
         const recognizer = await pipeline("automatic-speech-recognition", model === "small" ? smallModelPath : MODEL, {
           device,
           revision: model === "small" ? smallModelRevision : "main",
-          dtype: device === "webgpu" ? (model === "small" ? "fp16" : "fp32") : "q8",
+          dtype: device === "webgpu" ? "fp32" : "q8",
           progress_callback: (event) => {
             if (event.status === "progress") {
               send({ id, status: {
