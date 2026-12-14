@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CircleAlertIcon, ClipboardIcon, DownloadIcon, PlayIcon, PlusIcon, XIcon } from "lucide-react";
-import { DashboardShell } from "@/components/dashboard-shell";
+import { DashboardShell, type Workspace } from "@/components/dashboard-shell";
+import { VoiceClone } from "@/components/voice-clone";
 import { FileField } from "@/components/file-field";
 import { HistoryTable } from "@/components/history-table";
 import { backendName, TranscriptionStatus } from "@/components/transcription-status";
@@ -25,6 +26,7 @@ const runtimeModes = [
 
 export function App() {
   const job = useTranscription();
+  const [workspace, setWorkspace] = useState<Workspace>("files");
   const opener = useRef<HTMLButtonElement>(null);
   const progressTitle = useRef<HTMLHeadingElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -62,8 +64,8 @@ export function App() {
   }
 
   return (
-    <DashboardShell>
-      <section id="workspace" aria-labelledby="history-title" tabIndex={-1} className="flex min-w-0 flex-col gap-4">
+    <DashboardShell workspace={workspace} onNavigate={setWorkspace}>
+      {workspace === "voice" ? <VoiceClone /> : <section id="workspace" aria-labelledby="history-title" tabIndex={-1} className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2 id="history-title" className="text-xl font-semibold">历史记录</h2>
@@ -94,7 +96,7 @@ export function App() {
               }} />
           </CardContent>
         </Card>
-      </section>
+      </section>}
 
       <Dialog open={view !== null} onOpenChange={(open) => {
         if (!open && !running) setStep(null);

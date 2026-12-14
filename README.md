@@ -8,6 +8,12 @@
 
 `src/index.css` 由 shadcn CLI 生成。重新应用主题时运行 `pnpm dlx shadcn@latest apply --preset b0`。
 
+## 声音克隆
+
+侧栏的「声音克隆」可使用 3–15 秒的 WAV、MP3 或 M4A 参考录音生成英文语音。确认拥有使用权限后，输入最多 160 个字符的英文文本，生成结果可试听或下载为 24 kHz WAV。
+
+该功能使用 [Chatterbox ONNX 固定版本](https://huggingface.co/onnx-community/chatterbox-ONNX/tree/3cab09af388d3f02bba43443fce88c1f4525ac43)，需要支持 WebGPU 和 FP16 的浏览器及显卡。首次运行从 Hugging Face 下载约 1.5 GB 模型资源，运行时资源来自 jsDelivr。参考音频、合成文本及产物在设备上处理，无需本机服务或账号。
+
 ## 本地开发
 
 推荐 Node.js 24，使用项目指定的 pnpm 版本。
