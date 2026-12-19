@@ -143,5 +143,5 @@ export function useTranscription() {
     save(transcript);
   }
 
-  return { file, language, setLanguage, backend, setBackend, model, setModel, diarize, setDiarize, status, fileError, error, notice, result, history, historyError, choose, start, cancel, edit, openTranscript, deleteTranscript, reset };
+  return { file, language, setLanguage, backend, setBackend, model, setModel, diarize, setDiarize, status, fileError, error, notice, result, history, historyError, saveTranscript: save, choose, start, cancel, edit, openTranscript, deleteTranscript, reset };
 }

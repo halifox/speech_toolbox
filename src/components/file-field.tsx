@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 export function FileField({ file, error, onChoose }: {
@@ -21,7 +21,7 @@ export function FileField({ file, error, onChoose }: {
 
   return (
     <Field data-invalid={Boolean(error) || undefined}>
-      <FieldLabel htmlFor="transcription-file">音视频文件</FieldLabel>
+      <FieldTitle id="transcription-file-label">音视频文件</FieldTitle>
       <Input
         ref={input}
         id="transcription-file"
@@ -29,6 +29,7 @@ export function FileField({ file, error, onChoose }: {
         type="file"
         accept=".mp3,.mp4"
         required
+        aria-labelledby="transcription-file-label"
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={error ? "file-requirements file-error" : "file-requirements"}
         onInvalid={(event) => {

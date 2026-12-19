@@ -2,5 +2,8 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "transcribe",
   "compatibility_date": "2026-12-13",
-  "assets": { "directory": "./dist" }
+  "main": "./cloudflare-worker.ts",
+  "routes": [{ "pattern": "transcribe.halifox.app", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "MODELS", "bucket_name": "transcribe-models" }],
+  "assets": { "directory": "./dist", "binding": "ASSETS" }
 }

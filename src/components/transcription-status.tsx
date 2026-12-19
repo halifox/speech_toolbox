@@ -20,6 +20,9 @@ export function TranscriptionStatus({ status }: { status: Status }) {
     case "starting":
       title = "正在启动转写组件";
       break;
+    case "detecting-speech":
+      title = "正在检测人声";
+      break;
     case "diarizing":
       title = "正在区分说话人";
       break;

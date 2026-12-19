@@ -9,6 +9,7 @@ export type Transcript = {
   text: string;
   backend: Backend;
   model?: WhisperModel;
+  source?: "microphone";
   createdAt: number;
 };
 
@@ -20,6 +21,7 @@ function isTranscript(value: unknown): value is Transcript {
     typeof record.text === "string" &&
     (record.backend === "wasm" || record.backend === "webgpu") &&
     (record.model === undefined || record.model === "tiny" || record.model === "small") &&
+    (record.source === undefined || record.source === "microphone") &&
     typeof record.createdAt === "number" &&
     Number.isFinite(new Date(record.createdAt).getTime());
 }

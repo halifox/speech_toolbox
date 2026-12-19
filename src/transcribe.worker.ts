@@ -4,13 +4,14 @@ import ortWasm from "../node_modules/@huggingface/transformers/dist/ort-wasm-sim
 import { SAMPLE_RATE, type Backend, type Job, type WhisperModel, type WorkerReply } from "./lib/protocol";
 import { installAdditionalModelLoader, smallModelPath, smallModelRevision } from "./lib/additional-model-assets";
 
+import { detectSpeech } from "./lib/silero-vad";
+import { planSegments } from "./lib/speech-segments";
+import { WHISPER_MODEL, WHISPER_MODEL_ROOT, WHISPER_REVISION } from "./lib/whisper-assets";
 
-const MODEL = "onnx-community/whisper-tiny";
-const WINDOW = 25 * SAMPLE_RATE;
-const OVERLAP = 3 * SAMPLE_RATE;
-const STEP = WINDOW - OVERLAP;
 installAdditionalModelLoader();
-env.allowLocalModels = false;
+env.localModelPath = WHISPER_MODEL_ROOT;
+env.allowLocalModels = true;
+env.allowRemoteModels = false;
 env.useBrowserCache = true;
 // Avoid nested Wasm workers and the need for cross-origin isolation.
 if (env.backends.onnx.wasm) {
@@ -68,6 +69,11 @@ function appendSegment(previous: string, next: string) {
   }
   if (trimEnd) next = next.slice(trimEnd).replace(/^[\s\p{P}]+/u, "");
   if (!next) return previous;
+  return joinSegment(previous, next);
+}
+
+function joinSegment(previous: string, next: string) {
+  if (!previous) return next;
   const joinsChinese = /\p{Script=Han}[，。！？、；：]?$/u.test(previous) && /^\p{Script=Han}/u.test(next);
   return previous + (joinsChinese ? "" : " ") + next;
 }
@@ -111,7 +117,7 @@ async function detectLanguage(recognizer: AutomaticSpeechRecognitionPipeline, au
   }
 }
 
-self.onmessage = async ({ data: { id, audio, language, backend, model, diarize } }: MessageEvent<Job>) => {
+self.onmessage = async ({ data: { id, audio, language, backend, model, diarize, live } }: MessageEvent<Job>) => {
   const send = (message: WorkerReply) => self.postMessage(message);
   if (backend === "webgpu") {
     const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
@@ -123,6 +129,7 @@ self.onmessage = async ({ data: { id, audio, language, backend, model, diarize }
   }
 
   let segments: { start: number; end: number; speaker?: number }[] = [];
+  let vadFailed = false;
   if (diarize) {
     send({ id, status: { stage: "diarizing" } });
     try {
@@ -134,15 +141,20 @@ self.onmessage = async ({ data: { id, audio, language, backend, model, diarize }
       return;
     }
   } else {
-    if (hasAudio(audio)) {
-      const total = Math.max(1, Math.ceil((audio.length - OVERLAP) / STEP));
-      segments = Array.from({ length: total }, (_, index) => ({
-        start: index * STEP, end: Math.min(audio.length, index * STEP + WINDOW),
-      }));
+    send({ id, status: { stage: "detecting-speech" } });
+    let speech;
+    try {
+      speech = await detectSpeech(audio);
+    } catch (error) {
+      console.warn("Silero VAD failed; using overlapping windows", error);
+      vadFailed = true;
+      speech = hasAudio(audio) ? [{ start: 0, end: audio.length }] : [];
     }
+    segments = planSegments(speech, audio.length);
   }
   if (!segments.length) {
-    send({ id, error: "未识别到语音。请确认文件有清晰可听的人声。" });
+    if (live) send({ id, text: "", backend });
+    else send({ id, error: "未识别到语音。请确认文件有清晰可听的人声。" });
     return;
   }
 
@@ -152,11 +164,9 @@ self.onmessage = async ({ data: { id, audio, language, backend, model, diarize }
       active = undefined;
       send({ id, status: { stage: "loading", backend: device } });
       try {
-        env.allowLocalModels = model === "small";
-        env.allowRemoteModels = model === "tiny";
-        const recognizer = await pipeline("automatic-speech-recognition", model === "small" ? smallModelPath : MODEL, {
+        const recognizer = await pipeline("automatic-speech-recognition", model === "small" ? smallModelPath : WHISPER_MODEL, {
           device,
-          revision: model === "small" ? smallModelRevision : "main",
+          revision: model === "small" ? smallModelRevision : WHISPER_REVISION,
           dtype: device === "webgpu" ? "fp32" : "q8",
           progress_callback: (event) => {
             if (event.status === "progress") {
@@ -177,14 +187,14 @@ self.onmessage = async ({ data: { id, audio, language, backend, model, diarize }
     }
 
     const total = segments.length;
-    let lastSpeaker: number | undefined;
     let lastTextEnd = 0;
+    let lastSpeaker: number | undefined;
     let text = "";
     let sourceLanguage: string | undefined = language === "auto" ? undefined : language;
     send({ id, status: { stage: "transcribing", backend: device, done: 0, total } });
     for (const [index, { start, end, speaker }] of segments.entries()) {
       const segment = audio.subarray(start, end);
-      if (hasAudio(segment)) {
+      if (!vadFailed || hasAudio(segment)) {
         try {
           sourceLanguage ??= await detectLanguage(active.recognizer, segment);
           const output = await active.recognizer(segment, {
@@ -197,7 +207,7 @@ self.onmessage = async ({ data: { id, audio, language, backend, model, diarize }
             if (speaker !== undefined && speaker !== lastSpeaker) {
               text += `${text ? "\n\n" : ""}说话人 ${speaker + 1}：${segmentText}`;
             } else {
-              text = start < lastTextEnd ? appendSegment(text, segmentText) : [text, segmentText].filter(Boolean).join(" ");
+              text = start < lastTextEnd ? appendSegment(text, segmentText) : joinSegment(text, segmentText);
             }
             lastSpeaker = speaker;
             lastTextEnd = end;
@@ -216,7 +226,7 @@ self.onmessage = async ({ data: { id, audio, language, backend, model, diarize }
 
   try {
     const text = await run(backend);
-    if (text) send({ id, text, backend });
+    if (text || live) send({ id, text, backend });
     else send({ id, error: "未识别到语音。请确认文件有清晰可听的人声。" });
   } catch (error) {
     send({ id, error: error instanceof Error ? error.message : "转写失败，请重试。" });

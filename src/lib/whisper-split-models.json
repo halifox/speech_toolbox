@@ -1,0 +1,5 @@
+{
+  "encoder_model.onnx": 32904992,
+  "decoder_model_merged.onnx": 118553827,
+  "decoder_model_merged_quantized.onnx": 30719241
+}

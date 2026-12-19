@@ -1,5 +1,5 @@
 import { type CSSProperties, type PropsWithChildren } from "react";
-import { AudioLinesIcon, HistoryIcon, ShieldCheckIcon, WavesIcon } from "lucide-react";
+import { AudioLinesIcon, HistoryIcon, MicIcon, ShieldCheckIcon, WavesIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -8,11 +8,12 @@ import {
   SidebarProvider, SidebarTrigger, useSidebar,
 } from "@/components/ui/sidebar";
 
-export type Workspace = "files" | "voice";
+export type Workspace = "files" | "microphone" | "voice";
 type Navigation = { workspace: Workspace; onNavigate: (workspace: Workspace) => void };
 
 const navigation = {
   files: { title: "历史记录", icon: HistoryIcon },
+  microphone: { title: "麦克风实时字幕", icon: MicIcon },
   voice: { title: "声音克隆", icon: WavesIcon },
 };
 

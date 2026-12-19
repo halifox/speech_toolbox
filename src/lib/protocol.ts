@@ -16,9 +16,9 @@ export const whisperModels = [
 ] as const;
 export type WhisperModel = (typeof whisperModels)[number]["value"];
 
-export type Job = { id: number; audio: Float32Array; language: Language; backend: Backend; model: WhisperModel; diarize: boolean };
+export type Job = { id: number; audio: Float32Array; language: Language; backend: Backend; model: WhisperModel; diarize: boolean; live?: boolean };
 export type Status =
-  | { stage: "reading" | "decoding" | "starting" }
+  | { stage: "reading" | "decoding" | "starting" | "detecting-speech" }
   | { stage: "diarizing" }
   | { stage: "loading"; backend: Backend; file?: string; percent?: number }
   | { stage: "transcribing"; backend: Backend; done: number; total: number };

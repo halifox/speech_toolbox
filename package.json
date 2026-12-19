@@ -5,12 +5,14 @@
   "type": "module",
   "packageManager": "pnpm@12.18.0",
   "scripts": {
-    "dev": "pnpm models:prepare && vite",
+    "dev": "vite",
     "models:prepare": "node scripts/prepare-models.mjs",
     "typecheck": "tsc --noEmit",
-    "build": "pnpm models:prepare && vite build",
+    "build": "vite build",
     "preview": "vite preview",
-    "deploy": "pnpm build && pnpm exec wrangler deploy"
+    "build:cloudflare": "pnpm build",
+    "models:upload": "node scripts/upload-models.mjs",
+    "deploy": "pnpm build:cloudflare && pnpm exec wrangler deploy"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -20,6 +22,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.91.0",
+    "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "shadcn": "^4.24.1",

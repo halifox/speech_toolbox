@@ -14,8 +14,9 @@ import type { Transcript } from "@/lib/transcription-history";
 
 const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 
-export function HistoryTable({ records, onOpen, onDelete }: {
+export function HistoryTable({ records, onOpen, onDelete, microphone = false }: {
   records: Transcript[];
+  microphone?: boolean;
   onOpen: (record: Transcript, trigger: HTMLButtonElement) => void;
   onDelete: (id: string) => boolean;
 }) {
@@ -28,8 +29,8 @@ export function HistoryTable({ records, onOpen, onDelete }: {
       <Table aria-labelledby="history-title">
         <TableHeader>
           <TableRow>
-            <TableHead scope="col">文件名</TableHead>
-            <TableHead scope="col">完成时间</TableHead>
+            <TableHead scope="col">{microphone ? "录音" : "文件名"}</TableHead>
+            <TableHead scope="col">{microphone ? "录音时间" : "完成时间"}</TableHead>
             <TableHead scope="col">运行方式</TableHead>
             <TableHead scope="col" className="text-right">操作</TableHead>
           </TableRow>

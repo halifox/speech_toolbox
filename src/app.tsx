@@ -3,6 +3,8 @@ import { CheckIcon, CircleAlertIcon, ClipboardIcon, DownloadIcon, PlayIcon, Plus
 import { DashboardShell, type Workspace } from "@/components/dashboard-shell";
 import { VoiceClone } from "@/components/voice-clone";
 import { FileField } from "@/components/file-field";
+import { LiveCaptions } from "@/components/live-captions";
+import { useLiveCaptions } from "@/lib/use-live-captions";
 import { HistoryTable } from "@/components/history-table";
 import { backendName, TranscriptionStatus } from "@/components/transcription-status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,11 +28,15 @@ const runtimeModes = [
 
 export function App() {
   const job = useTranscription();
+  const live = useLiveCaptions(job.saveTranscript);
   const [workspace, setWorkspace] = useState<Workspace>("files");
+  const [showLive, setShowLive] = useState(false);
+  const microphone = workspace === "microphone";
   const opener = useRef<HTMLButtonElement>(null);
   const progressTitle = useRef<HTMLHeadingElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const [step, setStep] = useState<View | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [copyState, setCopyState] = useState<"copied" | "failed">();
   const view = step === "progress" && job.result ? "result" : step;
   const running = view === "progress" && !job.error;
@@ -63,23 +69,36 @@ export function App() {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
+  async function navigate(next: typeof workspace) {
+    if (showLive) await live.stop();
+    setShowLive(false);
+    setWorkspace(next);
+  }
+
   return (
-    <DashboardShell workspace={workspace} onNavigate={setWorkspace}>
-      {workspace === "voice" ? <VoiceClone /> : <section id="workspace" aria-labelledby="history-title" tabIndex={-1} className="flex min-w-0 flex-col gap-4">
+    <DashboardShell workspace={workspace} onNavigate={(next) => void navigate(next)}>
+      {workspace === "voice" ? <VoiceClone /> : showLive ? <LiveCaptions session={live} onExit={() => void navigate("microphone")} /> : <section id="workspace" aria-labelledby="history-title" tabIndex={-1} className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <h2 id="history-title" className="text-xl font-semibold">历史记录</h2>
-            <p className="text-sm text-muted-foreground">转写完成后自动保存到当前浏览器。</p>
+            <h2 id="history-title" className="text-xl font-semibold">{microphone ? "麦克风实时字幕" : "历史记录"}</h2>
+            <p className="text-sm text-muted-foreground">{microphone ? "字幕自动保存到当前浏览器。" : "转写完成后自动保存到当前浏览器。"}</p>
           </div>
           <Button id="new-transcription" type="button" onClick={(event) => {
+            if (microphone) {
+              live.reset();
+              setShowLive(true);
+              return;
+            }
             opener.current = event.currentTarget;
             job.reset();
             setCopyState(undefined);
             setStep("form");
+            setDialogOpen(true);
           }}>
-            <PlusIcon data-icon="inline-start" aria-hidden /> 新建转写
+            <PlusIcon data-icon="inline-start" aria-hidden /> {microphone ? "新建" : "新建转写"}
           </Button>
         </div>
+        {microphone && live.error && <Alert role="status"><AlertDescription>{live.error}</AlertDescription></Alert>}
         {job.historyError && (
           <Alert variant="destructive">
             <CircleAlertIcon aria-hidden />
@@ -88,19 +107,26 @@ export function App() {
         )}
         <Card>
           <CardContent>
-            <HistoryTable records={job.history} onDelete={job.deleteTranscript} onOpen={(record, trigger) => {
+            <HistoryTable microphone={microphone} records={job.history.filter(({ source }) => microphone === (source === "microphone"))} onDelete={job.deleteTranscript} onOpen={(record, trigger) => {
               opener.current = trigger;
               job.openTranscript(record);
               setCopyState(undefined);
               setStep("result");
-              }} />
+              setDialogOpen(true);
+            }} />
           </CardContent>
         </Card>
       </section>}
 
-      <Dialog open={view !== null} onOpenChange={(open) => {
-        if (!open && !running) setStep(null);
-      }}>
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          if (!open && !running) setDialogOpen(false);
+        }}
+        onOpenChangeComplete={(open) => {
+          if (!open) setStep(null);
+        }}
+      >
         <DialogContent key={view} showCloseButton={false} finalFocus={opener} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           {view === "form" && (
             <>
@@ -122,11 +148,11 @@ export function App() {
                 <FieldGroup className="gap-4">
                   <FileField file={job.file} error={job.fileError} onChoose={job.choose} />
                   <Field>
-                    <FieldLabel htmlFor="transcription-language">转写语言</FieldLabel>
+                    <FieldTitle id="transcription-language-label">转写语言</FieldTitle>
                     <Select name="language" required value={job.language} items={languages} onValueChange={(value) => {
                       if (value) job.setLanguage(value);
                     }}>
-                      <SelectTrigger id="transcription-language" className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-labelledby="transcription-language-label" className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
                         <SelectGroup>
                           {languages.map(({ value, label }) => (
@@ -137,11 +163,11 @@ export function App() {
                     </Select>
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="transcription-backend">运行模式</FieldLabel>
+                    <FieldTitle id="transcription-backend-label">运行模式</FieldTitle>
                     <Select name="backend" required value={job.backend} items={runtimeModes} onValueChange={(value) => {
                       if (value) job.setBackend(value);
                     }}>
-                      <SelectTrigger id="transcription-backend" className="w-full"><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-labelledby="transcription-backend-label" className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
                         <SelectGroup>
                           {runtimeModes.map(({ value, label }) => (

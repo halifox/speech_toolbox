@@ -19,7 +19,16 @@ function voiceRuntimeUrls(): Plugin {
   };
 }
 
+const r2Assets = {
+  target: "https://pub-bd0f1fa491bb48399486b84a5b01f2a2.r2.dev",
+  changeOrigin: true,
+};
+const proxy = { "/models/": r2Assets, "/licenses/": r2Assets };
+
 export default defineConfig({
+  publicDir: false,
+  server: { proxy },
+  preview: { proxy },
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   worker: { format: "es", plugins: () => [voiceRuntimeUrls()] },
