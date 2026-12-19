@@ -27,7 +27,7 @@ const proxy = { "/models/": r2Assets, "/licenses/": r2Assets };
 
 export default defineConfig({
   publicDir: false,
-  server: { proxy },
+  server: { host: "localhost", port: 5173, strictPort: true, proxy },
   preview: { proxy },
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },

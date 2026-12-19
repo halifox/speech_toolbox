@@ -43,7 +43,7 @@ pnpm preview
 
 Wrangler 使用 [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) 托管应用构建产物。`public/models/` 和 `public/licenses/` 的内容由 R2 bucket `transcribe-models` 提供。Cloudflare Worker 通过 R2 绑定流式转发现有的 `/models/` 和 `/licenses/` 请求，Cloudflare 构建和部署无需本地模型文件。Tiny 大权重以完整 ONNX 对象提供，Small 和说话人资源中的大文件按现有分片路径提供。
 
-Vite 本地开发和预览会将 `/models/` 和 `/licenses/` 转发到 R2 的公开读取地址。运行 `pnpm dev`，或先运行 `pnpm build` 再运行 `pnpm preview`。首次加载模型需要连接 R2。
+Vite 本地开发和预览会将 `/models/` 和 `/licenses/` 转发到 R2 的公开读取地址。运行 `pnpm dev` 后，请始终用 [http://localhost:5173](http://localhost:5173) 打开应用，以复用浏览器的模型缓存。端口被占用时，Vite 会报错退出。预览可运行 `pnpm build` 和 `pnpm preview`。首次加载模型需要连接 R2。
 
 更新模型或许可证时，可将待上传资源放到 `public/models/` 和 `public/licenses/`，再运行 `pnpm models:upload`。日常开发、构建和部署无需这两个目录。
 
