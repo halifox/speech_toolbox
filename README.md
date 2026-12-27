@@ -49,6 +49,14 @@ Vite 本地开发和预览会将 `/models/` 和 `/licenses/` 转发到 R2 的公
 
 只检查配置和构建产物时，运行 `pnpm exec wrangler deploy --dry-run`。正式发布前，请用 `pnpm exec wrangler login` 登录具备权限的账号，再运行 `pnpm deploy`。
 
+## GitHub Release
+
+应用版本使用 CalVer，格式为 `YYYY.M.PATCH`。月份使用 1 到 12，不补零。每月首版的 PATCH 为 0，同月后续版本依次加 1，例如 `2026.12.0`、`2026.12.1`、`2027.1.0`。发版前先检查远端标签，选定版本后在包含发布工作流的提交上创建并推送对应标签，例如 `v2026.12.0`。版本元数据和 ZIP 文件名使用去掉 `v` 前缀的版本。
+
+推送标签会启动 **Build and release** 工作流。无效标签会在安装依赖前失败。在 GitHub Actions 手动运行同一工作流时，填写远端已有的 CalVer 标签会构建该标签对应的提交并发布附件。留空会按所选 ref 的 `package.json` 版本构建，ZIP 可从该次运行的 Artifacts 下载。
+
+项目的完整 Release 附件清单只有 Web ZIP。例如标签 `v2026.12.0` 对应 `transcribe-web-2026.12.0.zip`。ZIP 包含 `dist/`、`cloudflare-worker.ts` 和 `wrangler.jsonc`。页面 HTML 的 `version` 元数据记录构建版本。同源模型服务仍由部署环境提供，部署方式见上文。
+
 ## 模型与运行方式
 
 - 「转写模型」默认 Whisper Small，可选 Whisper Tiny。Small 从当前站点加载，WebGPU 使用 FP32 权重，WASM 使用 Q8。Small 的两套权重合计约 1.13 GiB，浏览器只请求所选后端的资源。Small 来自 [onnx-community/whisper-small 固定版本](https://huggingface.co/onnx-community/whisper-small/tree/36050c46d777d46dc4b5f43f6d90574fc38f8732)。

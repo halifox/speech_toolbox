@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -24,12 +25,24 @@ const r2Assets = {
   changeOrigin: true,
 };
 const proxy = { "/models/": r2Assets, "/licenses/": r2Assets };
+const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
 export default defineConfig({
   publicDir: false,
   server: { host: "localhost", port: 5173, strictPort: true, proxy },
   preview: { proxy },
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: "app-version",
+      transformIndexHtml: () => [{
+        tag: "meta",
+        attrs: { name: "version", content: process.env.RELEASE_VERSION ?? packageJson.version },
+        injectTo: "head",
+      }],
+    },
+  ],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   worker: { format: "es", plugins: () => [voiceRuntimeUrls()] },
   optimizeDeps: { exclude: ["@huggingface/transformers", "transformers-voice"] },
