@@ -2,6 +2,7 @@ name: Build and release
 
 on:
   push:
+    branches: [main]
     tags: ['**']
   workflow_dispatch:
     inputs:
@@ -11,6 +12,9 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'automatic-calver' || format('release-run-{0}', github.run_id) }}
 
 jobs:
   resolve:
@@ -22,10 +26,17 @@ jobs:
       commit: ${{ steps.source.outputs.commit }}
     steps:
       - uses: actions/checkout@v6
+      - name: Allocate automatic CalVer tag
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: auto
+        run: |
+          git fetch --tags origin
+          tag=$(node scripts/release.mjs next-tag)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Resolve CalVer
         id: version
         env:
-          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          RELEASE_TAG: ${{ steps.auto.outputs.tag || (github.event_name == 'push' && github.ref_name || inputs.tag) }}
         run: node scripts/release.mjs resolve
       - name: Resolve build commit
         id: source
@@ -96,6 +107,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_COMMIT: ${{ needs.resolve.outputs.commit }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --silent; then
+              gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent \
+                -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$BUILD_COMMIT"
+            fi
+          fi
+
           remote_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq '.sha')
           if [[ "$remote_commit" != "$BUILD_COMMIT" ]]; then
             echo "Release tag $RELEASE_TAG no longer points to the build commit" >&2
